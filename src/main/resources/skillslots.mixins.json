@@ -2,7 +2,6 @@
   "required": true,
   "package": "snownee.skillslots.mixin",
   "compatibilityLevel": "JAVA_16",
-  "refmap": "skillslots.refmap.json",
   "mixins": [
     "EntityMixin",
     "PlayerMixin",
