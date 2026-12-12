@@ -11,7 +11,7 @@ import snownee.skillslots.menu.PlaceMenu;
 
 // from HopperScreen
 public class PlaceScreen extends AbstractContainerScreen<PlaceMenu> {
-	private static final ResourceLocation HOPPER_LOCATION = new ResourceLocation("textures/gui/container/hopper.png");
+	private static final ResourceLocation HOPPER_LOCATION = ResourceLocation.withDefaultNamespace("textures/gui/container/hopper.png");
 
 	public PlaceScreen(PlaceMenu screenContainer, Inventory inv, Component titleIn) {
 		super(screenContainer, inv, titleIn);
@@ -20,10 +20,9 @@ public class PlaceScreen extends AbstractContainerScreen<PlaceMenu> {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int p_render_1_, int p_render_2_, float p_render_3_) {
-		this.renderBackground(graphics);
-		super.render(graphics, p_render_1_, p_render_2_, p_render_3_);
-		this.renderTooltip(graphics, p_render_1_, p_render_2_);
+	public void render(GuiGraphics guiGraphics, int i, int j, float f) {
+		super.render(guiGraphics, i, j, f);
+		this.renderTooltip(guiGraphics, i, j);
 	}
 
 	/**

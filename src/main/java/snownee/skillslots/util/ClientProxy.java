@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
@@ -62,5 +63,8 @@ public class ClientProxy implements ClientModInitializer {
 			KeyBindingHelper.registerKeyBinding(kbUse);
 		}
 		ClientTickEvents.END_CLIENT_TICK.register(ClientProxy::onKeyInput);
+		// Kiwi binds its game objects during its own client entrypoint, which is not guaranteed to
+		// run before this one, so anything that touches a KiwiGO must wait until the client starts.
+		ClientLifecycleEvents.CLIENT_STARTED.register(client -> loadComplete());
 	}
 }

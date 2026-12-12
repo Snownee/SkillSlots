@@ -49,13 +49,19 @@ dependencies {
     // Fabric API. This is technically optional, but you probably want it anyway.
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    modImplementation("maven.modrinth:jei:${project.jei_version}")
+    // JEI is optional: only the API is needed at compile time. The Fabric jar bundles the API classes,
+    // so the transitive common-api dependency is excluded to keep the dev runtime free of duplicates.
+    modCompileOnly "mezz.jei:jei-1.21.1-common-api:${project.jei_version}"
+    modRuntimeOnly("mezz.jei:jei-1.21.1-fabric:${project.jei_version}") {
+        exclude group: "mezz.jei", module: "jei-1.21.1-common-api"
+    }
     modImplementation "maven.modrinth:jade:${project.jade_version}+fabric"
     modImplementation "maven.modrinth:kiwi:${project.kiwi_version}+fabric"
     annotationProcessor "maven.modrinth:kiwi:${project.kiwi_version}+fabric"
-    // Kiwi's annotation processor needs Guava and Gson, which Gradle 9 no longer leaks onto the processor classpath
+    // Kiwi's annotation processor needs Guava, Gson and SnakeYAML, which Gradle 9 no longer leaks onto the processor classpath
     annotationProcessor "com.google.guava:guava:31.1-jre"
     annotationProcessor "com.google.code.gson:gson:2.10.1"
+    annotationProcessor "org.yaml:snakeyaml:2.2"
 }
 
 loom {
@@ -77,8 +83,8 @@ tasks.withType(JavaCompile).configureEach {
     // If Javadoc is generated, this must be specified in that task too.
     it.options.encoding = "UTF-8"
 
-    // Minecraft 1.18 (1.18-pre2) upwards uses Java 17.
-    it.options.release = 17
+    // Minecraft 1.20.5 upwards uses Java 21.
+    it.options.release = 21
 }
 
 java {
@@ -87,8 +93,8 @@ java {
     // If you remove this line, sources will not be generated.
     // withSourcesJar()
 
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
 }
 
 jar {
@@ -136,7 +142,7 @@ publishMods {
         server = true
         accessToken = providers.environmentVariable("CURSE_TOKEN")
         minecraftVersions.add(minecraft_version)
-        minecraftVersions.add("1.20")
+        minecraftVersions.add("1.21")
         requires("kiwi-fabric")
         optional("jei")
     }
@@ -145,7 +151,7 @@ publishMods {
         projectId = "99ZMIXIw"
         accessToken = providers.environmentVariable("MODRINTH_TOKEN")
         minecraftVersions.add(minecraft_version)
-        minecraftVersions.add("1.20")
+        minecraftVersions.add("1.21")
         requires("kiwi")
         optional("jei")
     }

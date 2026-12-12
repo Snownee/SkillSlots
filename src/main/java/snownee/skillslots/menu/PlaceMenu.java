@@ -1,8 +1,9 @@
 package snownee.skillslots.menu;
 
+import java.util.List;
+
 import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.world.MenuProvider;
@@ -12,12 +13,12 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
 import snownee.kiwi.inventory.container.ModSlot;
 import snownee.skillslots.SkillSlotsHandler;
 import snownee.skillslots.SkillSlotsModule;
 
 public class PlaceMenu extends AbstractContainerMenu {
-	private static int OPEN_COUNT;
 	public final Slot close;
 	private final SkillSlotsHandler handler;
 
@@ -36,14 +37,11 @@ public class PlaceMenu extends AbstractContainerMenu {
 		}
 		ItemStack powderSnow = new ItemStack(Items.POWDER_SNOW_BUCKET);
 		Style style = Style.EMPTY.withItalic(false);
-		powderSnow.setHoverName(Component.translatable("msg.skillslots.closePlace1").withStyle(style));
-		if (player.level().isClientSide && ++OPEN_COUNT % 20 == 2) {
-			ListTag lore = new ListTag();
-			style = style.withColor(ChatFormatting.GRAY);
-			lore.add(StringTag.valueOf(Component.Serializer.toJson(Component.translatable("msg.skillslots.closePlace2").withStyle(style))));
-			lore.add(StringTag.valueOf(Component.Serializer.toJson(Component.translatable("msg.skillslots.closePlace3").withStyle(style))));
-			powderSnow.getOrCreateTagElement("display").put("Lore", lore);
-		}
+		powderSnow.set(DataComponents.CUSTOM_NAME, Component.translatable("msg.skillslots.closePlace1").withStyle(style));
+		style = style.withColor(ChatFormatting.GRAY);
+		powderSnow.set(DataComponents.LORE, new ItemLore(List.of(
+				Component.translatable("msg.skillslots.closePlace2").withStyle(style),
+				Component.translatable("msg.skillslots.closePlace3").withStyle(style))));
 		close = addSlot(new FixedSlot(xStart + 4 * 18, 20, powderSnow));
 
 		for (int l = 0; l < 3; ++l) {

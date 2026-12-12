@@ -2,9 +2,9 @@ package snownee.skillslots.item;
 
 import java.util.List;
 
-import org.jetbrains.annotations.Nullable;
-
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -18,14 +18,16 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import snownee.kiwi.item.ItemCategoryFiller;
 import snownee.kiwi.item.ModItem;
-import snownee.kiwi.util.NBTHelper;
 import snownee.kiwi.util.NotNullByDefault;
 import snownee.skillslots.SkillSlotsCommonConfig;
 import snownee.skillslots.SkillSlotsHandler;
+import snownee.skillslots.SkillSlotsModule;
 import snownee.skillslots.client.SkillSlotsClient;
+import snownee.skillslots.util.StackData;
 
 @NotNullByDefault
 public class UnlockSlotItem extends ModItem implements ItemCategoryFiller {
@@ -41,14 +43,42 @@ public class UnlockSlotItem extends ModItem implements ItemCategoryFiller {
 	}
 
 	public static int getTier(ItemStack stack) {
-		return Mth.clamp(NBTHelper.of(stack).getInt("Tier"), 0, 4);
+		return Mth.clamp(StackData.rootTag(stack).getInt("Tier"), 0, 4);
+	}
+
+	public static boolean isForced(ItemStack stack) {
+		return StackData.rootTag(stack).getBoolean("Force");
+	}
+
+	public static ItemStack createStack(int tier, boolean force) {
+		ItemStack stack = new ItemStack(SkillSlotsModule.UNLOCK_SLOT.get());
+		CompoundTag tag = new CompoundTag();
+		if (tier > 0) {
+			tag.putInt("Tier", tier);
+		}
+		if (force) {
+			tag.putBoolean("Force", true);
+		}
+		if (!tag.isEmpty()) {
+			stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+		}
+		Rarity rarity = switch (tier) {
+			case 2 -> Rarity.UNCOMMON;
+			case 3 -> Rarity.RARE;
+			case 4 -> Rarity.EPIC;
+			default -> Rarity.COMMON;
+		};
+		if (rarity != Rarity.COMMON) {
+			stack.set(DataComponents.RARITY, rarity);
+		}
+		return stack;
 	}
 
 	@Override
 	public InteractionResultHolder<ItemStack> use(Level worldIn, Player playerIn, InteractionHand handIn) {
 		ItemStack stack = playerIn.getItemInHand(handIn);
 		SkillSlotsHandler handler = SkillSlotsHandler.of(playerIn);
-		boolean force = NBTHelper.of(stack).getBoolean("Force");
+		boolean force = isForced(stack);
 		int tier = getTier(stack);
 		if (!force) {
 			if (handler.getContainerSize() >= SkillSlotsCommonConfig.maxSlots) {
@@ -83,11 +113,11 @@ public class UnlockSlotItem extends ModItem implements ItemCategoryFiller {
 	}
 
 	@Override
-	public void appendHoverText(ItemStack stack, @Nullable Level worldIn, List<Component> tooltip, TooltipFlag flagIn) {
-		if (NBTHelper.of(stack).getBoolean("Force")) {
+	public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flagIn) {
+		if (isForced(stack)) {
 			tooltip.add(Component.translatable("tip.skillslots.force").withStyle(ChatFormatting.RED));
 		}
-		super.appendHoverText(stack, worldIn, tooltip, flagIn);
+		super.appendHoverText(stack, context, tooltip, flagIn);
 	}
 
 	@Override
@@ -100,27 +130,11 @@ public class UnlockSlotItem extends ModItem implements ItemCategoryFiller {
 	}
 
 	@Override
-	public Rarity getRarity(ItemStack stack) {
-		return switch (getTier(stack)) {
-			case 2 -> Rarity.UNCOMMON;
-			case 3 -> Rarity.RARE;
-			case 4 -> Rarity.EPIC;
-			default -> Rarity.COMMON;
-		};
-	}
-
-	@Override
 	public void fillItemCategory(CreativeModeTab group, FeatureFlagSet featureFlagSet, boolean hasPermissions, List<ItemStack> items) {
-		ItemStack stack = new ItemStack(this);
-		NBTHelper data = NBTHelper.of(stack);
-		for (int i = 0; i < 2; i++) {
-			items.add(stack.copy());
-			for (int j = 1; j <= 4; j++) {
-				data.setInt("Tier", j);
-				items.add(stack.copy());
+		for (int force = 0; force < 2; force++) {
+			for (int tier = 0; tier <= 4; tier++) {
+				items.add(createStack(tier, force == 1));
 			}
-			stack.getTag().getAllKeys().clear();
-			data.setBoolean("Force", true);
 		}
 	}
 }

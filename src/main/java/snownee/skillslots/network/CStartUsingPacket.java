@@ -1,31 +1,51 @@
 package snownee.skillslots.network;
 
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
-
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.server.level.ServerPlayer;
-import snownee.skillslots.SkillSlotsHandler;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import snownee.kiwi.network.KPacketSender;
 import snownee.kiwi.network.KiwiPacket;
-import snownee.kiwi.network.PacketHandler;
+import snownee.kiwi.network.PayloadContext;
+import snownee.kiwi.network.PlayPacketHandler;
+import snownee.skillslots.SkillSlots;
+import snownee.skillslots.SkillSlotsHandler;
 
-@KiwiPacket("start_using")
-public class CStartUsingPacket extends PacketHandler {
-	public static CStartUsingPacket I;
+@KiwiPacket
+public record CStartUsingPacket(byte index) implements CustomPacketPayload {
+	public static final Type<CStartUsingPacket> TYPE = new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(
+			SkillSlots.ID,
+			"start_using"));
 
 	public static void send(int index) {
-		I.sendToServer($ -> $.writeByte(index));
+		KPacketSender.sendToServer(new CStartUsingPacket((byte) index));
 	}
 
 	@Override
-	public CompletableFuture<FriendlyByteBuf> receive(Function<Runnable, CompletableFuture<FriendlyByteBuf>> executor, FriendlyByteBuf buf, ServerPlayer sender) {
-		int index = buf.readByte();
-		return executor.apply(() -> {
-			SkillSlotsHandler handler = SkillSlotsHandler.of(sender);
-			if (handler.canUseSlot(index)) {
-				handler.startUsing(index);
-			}
-		});
+	public Type<? extends CustomPacketPayload> type() {
+		return TYPE;
 	}
 
+	public static class Handler implements PlayPacketHandler<CStartUsingPacket> {
+		public static final StreamCodec<RegistryFriendlyByteBuf, CStartUsingPacket> STREAM_CODEC = StreamCodec.composite(
+				ByteBufCodecs.BYTE,
+				CStartUsingPacket::index,
+				CStartUsingPacket::new);
+
+		@Override
+		public StreamCodec<RegistryFriendlyByteBuf, CStartUsingPacket> streamCodec() {
+			return STREAM_CODEC;
+		}
+
+		@Override
+		public void handle(CStartUsingPacket packet, PayloadContext context) {
+			context.execute(() -> {
+				SkillSlotsHandler handler = SkillSlotsHandler.of(context.serverPlayer());
+				if (handler.canUseSlot(packet.index())) {
+					handler.startUsing(packet.index());
+				}
+			});
+		}
+	}
 }

@@ -1,17 +1,19 @@
 package snownee.skillslots.skill;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.PotionContents;
 import snownee.skillslots.SkillSlotsHandler;
 import snownee.skillslots.SkillSlotsModule;
 
@@ -28,7 +30,7 @@ public abstract class Skill {
 	}
 
 	/**
-	 * Only modify skill.item's nbt here. Or refresh skills in the handler yourself.
+	 * Only modify skill.item's data here. Or refresh skills in the handler yourself.
 	 */
 	public void finishUsing(Player player, int slot) {
 	}
@@ -43,16 +45,20 @@ public abstract class Skill {
 		if (item.isEmpty()) {
 			return Component.empty();
 		}
-		if (item.hasCustomHoverName()) {
+		if (item.get(DataComponents.CUSTOM_NAME) != null) {
 			return item.getHoverName();
 		}
 		return getDisplayNameInternal();
 	}
 
 	protected Component getDisplayNameInternal() {
-		List<MobEffectInstance> effects = PotionUtils.getMobEffects(item);
-		if (effects.size() == 1) {
-			return effects.get(0).getEffect().getDisplayName();
+		PotionContents contents = item.get(DataComponents.POTION_CONTENTS);
+		if (contents != null) {
+			List<MobEffectInstance> effects = new ArrayList<>();
+			contents.getAllEffects().forEach(effects::add);
+			if (effects.size() == 1) {
+				return effects.get(0).getEffect().value().getDisplayName();
+			}
 		}
 		return item.getHoverName();
 	}
@@ -66,7 +72,7 @@ public abstract class Skill {
 	}
 
 	public int getUseDuration() {
-		return item.getUseDuration();
+		return item.getUseDuration(null);
 	}
 
 	public boolean canBeToggled() {

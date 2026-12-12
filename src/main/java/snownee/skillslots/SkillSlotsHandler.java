@@ -5,9 +5,9 @@ import java.util.function.Predicate;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector3f;
 
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -21,7 +21,6 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import snownee.kiwi.util.MathUtil;
 import snownee.kiwi.util.NotNullByDefault;
 import snownee.skillslots.client.SkillSlotsClient;
 import snownee.skillslots.duck.SkillSlotsPlayer;
@@ -110,13 +109,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 		Skill skill = skills.get(slot);
 		if (owner != null && owner.level().isClientSide && !skill.isEmpty()) {
 			SkillSlotsClient.getClientHandler(skill).pickColor(
-					skill, color -> {
-						Vector3f hsv = MathUtil.RGBtoHSV(color);
-						if (Float.isNaN(hsv.x())) {
-							return 0xCCCCCC;
-						}
-						return Mth.hsvToRgb(hsv.x(), hsv.y(), 0.9F);
-					});
+					skill, color -> normalizeBrightness(color, 0.9F));
 		}
 	}
 
@@ -124,6 +117,25 @@ public class SkillSlotsHandler extends SimpleContainer {
 		for (int i = 0; i < MAX_SLOTS; i++) {
 			updateColor(i);
 		}
+	}
+
+	/**
+	 * Scales the RGB color so that its HSV value becomes the given one. Equivalent to converting to HSV,
+	 * replacing the value and converting back, which Kiwi does not provide anymore.
+	 */
+	private static int normalizeBrightness(int color, float value) {
+		float r = (color >> 16 & 255) / 255F;
+		float g = (color >> 8 & 255) / 255F;
+		float b = (color & 255) / 255F;
+		float max = Math.max(r, Math.max(g, b));
+		if (max <= 0) {
+			return 0xCCCCCC;
+		}
+		float scale = value / max;
+		int nr = Math.round(Math.min(1, r * scale) * 255);
+		int ng = Math.round(Math.min(1, g * scale) * 255);
+		int nb = Math.round(Math.min(1, b * scale) * 255);
+		return nr << 16 | ng << 8 | nb;
 	}
 
 	public void updateCharge() {
@@ -146,14 +158,13 @@ public class SkillSlotsHandler extends SimpleContainer {
 	}
 
 	@Override
-	public @NotNull ListTag createTag() {
+	public @NotNull ListTag createTag(HolderLookup.Provider registries) {
 		ListTag listTag = new ListTag();
 		for (int i = 0; i < MAX_SLOTS; i++) {
 			ItemStack stack = getItem(i);
 			if (!stack.isEmpty()) {
-				CompoundTag tag = new CompoundTag();
+				CompoundTag tag = (CompoundTag) stack.save(registries);
 				tag.putByte("Slot", (byte) i);
-				stack.save(tag);
 				listTag.add(tag);
 			}
 		}
@@ -161,7 +172,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 	}
 
 	@Override
-	public void fromTag(ListTag listTag) {
+	public void fromTag(ListTag listTag, HolderLookup.Provider registries) {
 		for (int i = 0; i < MAX_SLOTS; i++) {
 			removeItemNoUpdate(i);
 		}
@@ -169,14 +180,14 @@ public class SkillSlotsHandler extends SimpleContainer {
 			CompoundTag tag = listTag.getCompound(i);
 			int j = tag.getByte("Slot") & 255;
 			if (j < MAX_SLOTS) {
-				setItem(j, ItemStack.of(tag));
+				setItem(j, ItemStack.parseOptional(registries, tag));
 			}
 		}
 	}
 
-	public CompoundTag serializeNBT() {
+	public CompoundTag serializeNBT(HolderLookup.Provider registries) {
 		CompoundTag tag = new CompoundTag();
-		tag.put("Items", createTag());
+		tag.put("Items", createTag(registries));
 		tag.putInt("UnlockedSlots", slots - SkillSlotsCommonConfig.beginnerSlots);
 		for (int i = 0; i < MAX_SLOTS; i++) {
 			Skill skill = skills.get(i);
@@ -192,9 +203,9 @@ public class SkillSlotsHandler extends SimpleContainer {
 		return tag;
 	}
 
-	public void deserializeNBT(CompoundTag data) {
+	public void deserializeNBT(CompoundTag data, HolderLookup.Provider registries) {
 		if (data.contains("Items", Tag.TAG_LIST)) {
-			fromTag(data.getList("Items", Tag.TAG_COMPOUND));
+			fromTag(data.getList("Items", Tag.TAG_COMPOUND), registries);
 		}
 		if (data.contains("UnlockedSlots", Tag.TAG_INT)) {
 			slots = Mth.clamp(SkillSlotsCommonConfig.beginnerSlots + data.getInt("UnlockedSlots"), 0, SkillSlotsCommonConfig.maxSlots);
@@ -300,8 +311,8 @@ public class SkillSlotsHandler extends SimpleContainer {
 				}
 			}
 		}
-		if (dirty && owner instanceof ServerPlayer) {
-			SkillSlotsModule.sync((ServerPlayer) owner);
+		if (dirty && owner instanceof ServerPlayer serverPlayer) {
+			SkillSlotsModule.sync(serverPlayer);
 		}
 	}
 

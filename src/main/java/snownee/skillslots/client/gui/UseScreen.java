@@ -157,12 +157,11 @@ public class UseScreen extends Screen {
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
 		RenderSystem.setShader(GameRenderer::getPositionColorShader);
-		BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-		buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-		buffer.vertex(matrix4f, xCenter - hd, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter, yCenter + hd, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter + hd, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter, yCenter - hd, 0.0F).color(r, g, b, a).endVertex();
+		BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+		buffer.addVertex(matrix4f, xCenter - hd, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter, yCenter + hd, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter + hd, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter, yCenter - hd, 0.0F).setColor(r, g, b, a);
 
 		a = .75f * openTick;
 		if (hover || handler.toggles.get(index) || useIndex == index) {
@@ -178,41 +177,41 @@ public class UseScreen extends Screen {
 
 		float hdborder = hd + 3;
 
-		buffer.vertex(matrix4f, xCenter, yCenter - hd, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter + hd, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter + hdborder, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter, yCenter - hdborder, 0.0F).color(r, g, b, a).endVertex();
+		buffer.addVertex(matrix4f, xCenter, yCenter - hd, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter + hd, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter + hdborder, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter, yCenter - hdborder, 0.0F).setColor(r, g, b, a);
 
-		buffer.vertex(matrix4f, xCenter, yCenter + hdborder, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter + hdborder, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter + hd, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter, yCenter + hd, 0.0F).color(r, g, b, a).endVertex();
+		buffer.addVertex(matrix4f, xCenter, yCenter + hdborder, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter + hdborder, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter + hd, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter, yCenter + hd, 0.0F).setColor(r, g, b, a);
 
-		buffer.vertex(matrix4f, xCenter, yCenter + hd, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter - hd, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter - hdborder, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter, yCenter + hdborder, 0.0F).color(r, g, b, a).endVertex();
+		buffer.addVertex(matrix4f, xCenter, yCenter + hd, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter - hd, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter - hdborder, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter, yCenter + hdborder, 0.0F).setColor(r, g, b, a);
 
-		buffer.vertex(matrix4f, xCenter, yCenter - hdborder, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter - hdborder, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter - hd, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter, yCenter - hd, 0.0F).color(r, g, b, a).endVertex();
-		BufferUploader.drawWithShader(buffer.end());
+		buffer.addVertex(matrix4f, xCenter, yCenter - hdborder, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter - hdborder, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter - hd, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter, yCenter - hd, 0.0F).setColor(r, g, b, a);
+		BufferUploader.drawWithShader(buffer.buildOrThrow());
 
 		if (useIndex == index) {
 			float h = hd * 2 * useTicks / useTicksTotal - hd;
 			float ia = openTick * .2f;
-			buffer.begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-			buffer.vertex(matrix4f, xCenter - hd + Math.abs(h), yCenter - h, 0.0F).color(1, 1, 1, ia).endVertex();
+			buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
+			buffer.addVertex(matrix4f, xCenter - hd + Math.abs(h), yCenter - h, 0.0F).setColor(1, 1, 1, ia);
 			if (h > 0) {
-				buffer.vertex(matrix4f, xCenter - hd, yCenter, 0.0F).color(1, 1, 1, ia).endVertex();
+				buffer.addVertex(matrix4f, xCenter - hd, yCenter, 0.0F).setColor(1, 1, 1, ia);
 			}
-			buffer.vertex(matrix4f, xCenter, yCenter + hd, 0.0F).color(1, 1, 1, ia).endVertex();
+			buffer.addVertex(matrix4f, xCenter, yCenter + hd, 0.0F).setColor(1, 1, 1, ia);
 			if (h > 0) {
-				buffer.vertex(matrix4f, xCenter + hd, yCenter, 0.0F).color(1, 1, 1, ia).endVertex();
+				buffer.addVertex(matrix4f, xCenter + hd, yCenter, 0.0F).setColor(1, 1, 1, ia);
 			}
-			buffer.vertex(matrix4f, xCenter + hd - Math.abs(h), yCenter - h, 0.0F).color(1, 1, 1, ia).endVertex();
-			BufferUploader.drawWithShader(buffer.end());
+			buffer.addVertex(matrix4f, xCenter + hd - Math.abs(h), yCenter - h, 0.0F).setColor(1, 1, 1, ia);
+			BufferUploader.drawWithShader(buffer.buildOrThrow());
 		}
 
 		float hdshadow;
@@ -227,27 +226,27 @@ public class UseScreen extends Screen {
 		g = .1F;
 		b = .1F;
 
-		buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-		buffer.vertex(matrix4f, xCenter, yCenter - hdborder, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter + hdborder, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter + hdshadow, yCenter, 0.0F).color(r, g, b, 0).endVertex();
-		buffer.vertex(matrix4f, xCenter, yCenter - hdshadow, 0.0F).color(r, g, b, 0).endVertex();
+		buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+		buffer.addVertex(matrix4f, xCenter, yCenter - hdborder, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter + hdborder, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter + hdshadow, yCenter, 0.0F).setColor(r, g, b, 0);
+		buffer.addVertex(matrix4f, xCenter, yCenter - hdshadow, 0.0F).setColor(r, g, b, 0);
 
-		buffer.vertex(matrix4f, xCenter, yCenter + hdshadow, 0.0F).color(r, g, b, 0).endVertex();
-		buffer.vertex(matrix4f, xCenter + hdshadow, yCenter, 0.0F).color(r, g, b, 0).endVertex();
-		buffer.vertex(matrix4f, xCenter + hdborder, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter, yCenter + hdborder, 0.0F).color(r, g, b, a).endVertex();
+		buffer.addVertex(matrix4f, xCenter, yCenter + hdshadow, 0.0F).setColor(r, g, b, 0);
+		buffer.addVertex(matrix4f, xCenter + hdshadow, yCenter, 0.0F).setColor(r, g, b, 0);
+		buffer.addVertex(matrix4f, xCenter + hdborder, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter, yCenter + hdborder, 0.0F).setColor(r, g, b, a);
 
-		buffer.vertex(matrix4f, xCenter, yCenter + hdborder, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter - hdborder, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter - hdshadow, yCenter, 0.0F).color(r, g, b, 0).endVertex();
-		buffer.vertex(matrix4f, xCenter, yCenter + hdshadow, 0.0F).color(r, g, b, 0).endVertex();
+		buffer.addVertex(matrix4f, xCenter, yCenter + hdborder, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter - hdborder, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter - hdshadow, yCenter, 0.0F).setColor(r, g, b, 0);
+		buffer.addVertex(matrix4f, xCenter, yCenter + hdshadow, 0.0F).setColor(r, g, b, 0);
 
-		buffer.vertex(matrix4f, xCenter, yCenter - hdshadow, 0.0F).color(r, g, b, 0).endVertex();
-		buffer.vertex(matrix4f, xCenter - hdshadow, yCenter, 0.0F).color(r, g, b, 0).endVertex();
-		buffer.vertex(matrix4f, xCenter - hdborder, yCenter, 0.0F).color(r, g, b, a).endVertex();
-		buffer.vertex(matrix4f, xCenter, yCenter - hdborder, 0.0F).color(r, g, b, a).endVertex();
-		BufferUploader.drawWithShader(buffer.end());
+		buffer.addVertex(matrix4f, xCenter, yCenter - hdshadow, 0.0F).setColor(r, g, b, 0);
+		buffer.addVertex(matrix4f, xCenter - hdshadow, yCenter, 0.0F).setColor(r, g, b, 0);
+		buffer.addVertex(matrix4f, xCenter - hdborder, yCenter, 0.0F).setColor(r, g, b, a);
+		buffer.addVertex(matrix4f, xCenter, yCenter - hdborder, 0.0F).setColor(r, g, b, a);
+		BufferUploader.drawWithShader(buffer.buildOrThrow());
 
 		refreshName(index);
 		matrix.pushPose();
@@ -319,8 +318,7 @@ public class UseScreen extends Screen {
 		Skill skill = handler.skills.get(clickIndex);
 		if (skill.isEmpty()) {
 			if (SkillSlotsCommonConfig.playerCustomizable) {
-				COpenContainerPacket.I.sendToServer($ -> {
-				});
+				COpenContainerPacket.send();
 			}
 			return true;
 		}
@@ -369,6 +367,13 @@ public class UseScreen extends Screen {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	@Override
+	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float pTicks) {
+		// Since 1.20.5 Screen#render draws the background first, which blurs the whole frame
+		// (GameRenderer#processBlurEffect) and darkens it. This screen is an overlay on top of the
+		// world, so keep the world crisp and untouched, like it was in 1.20.1.
 	}
 
 }

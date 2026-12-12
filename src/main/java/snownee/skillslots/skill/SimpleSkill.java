@@ -5,7 +5,6 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -26,6 +25,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import snownee.skillslots.SkillSlotsHandler;
 import snownee.skillslots.util.CommonProxy;
+import snownee.skillslots.util.StackData;
 
 public class SimpleSkill extends Skill {
 
@@ -41,8 +41,7 @@ public class SimpleSkill extends Skill {
 		ServerPlayer serverPlayer = level.isClientSide ? null : (ServerPlayer) player;
 		ItemStack prev = player.getMainHandItem();
 		ItemStack copy = this.item.copy();
-		CompoundTag tag = copy.getOrCreateTagElement("SkillSlots");
-		tag.putBoolean("IsUsing", true);
+		StackData.updateSkillTag(copy, tag -> tag.putBoolean("IsUsing", true));
 		Inventory inventory = player.getInventory();
 		inventory.items.set(inventory.selected, copy); // avoid emit game event
 		player.setItemInHand(InteractionHand.MAIN_HAND, copy);
@@ -70,8 +69,7 @@ public class SimpleSkill extends Skill {
 			}
 			case ENTITY -> {
 				if (!level.isClientSide) {
-					ServerboundInteractPacket.createInteractionPacket(entityHit.getEntity(), player.isSecondaryUseActive(), InteractionHand.MAIN_HAND).handle(serverPlayer.connection);
-					result = InteractionResult.CONSUME;
+					result = player.interactOn(entityHit.getEntity(), InteractionHand.MAIN_HAND);
 				}
 			}
 			case MISS -> {
@@ -90,14 +88,7 @@ public class SimpleSkill extends Skill {
 		}
 
 		ItemStack now = player.getMainHandItem();
-		tag = now.getOrCreateTagElement("SkillSlots");
-		tag.remove("IsUsing");
-		if (tag.isEmpty()) {
-			now.getOrCreateTag().remove("SkillSlots");
-			if (now.getOrCreateTag().isEmpty()) {
-				now.setTag(null);
-			}
-		}
+		StackData.updateSkillTag(now, tag -> tag.remove("IsUsing"));
 		if (!ItemStack.matches(item, now)) {
 			SkillSlotsHandler handler = SkillSlotsHandler.of(player);
 			if (handler.canPlaceItem(slot, now)) {
@@ -115,7 +106,7 @@ public class SimpleSkill extends Skill {
 
 	@Override
 	public int getUseDuration() {
-		CompoundTag tag = item.getTagElement("SkillSlots");
+		CompoundTag tag = StackData.skillTag(item);
 		if (tag != null && tag.contains("UseDuration", Tag.TAG_ANY_NUMERIC)) {
 			return tag.getInt("UseDuration");
 		}
@@ -127,7 +118,7 @@ public class SimpleSkill extends Skill {
 
 	@Override
 	public boolean canBeToggled() {
-		CompoundTag tag = item.getTagElement("SkillSlots");
+		CompoundTag tag = StackData.skillTag(item);
 		if (tag != null && tag.contains("CanBeToggled", Tag.TAG_BYTE)) {
 			return tag.getBoolean("CanBeToggled");
 		}
@@ -142,7 +133,7 @@ public class SimpleSkill extends Skill {
 
 	@Override
 	public @Nullable Holder<SoundEvent> getChargeCompleteSound() {
-		CompoundTag tag = item.getTagElement("SkillSlots");
+		CompoundTag tag = StackData.skillTag(item);
 		if (tag != null && tag.contains("ChargeCompleteSound", Tag.TAG_STRING)) {
 			String s = tag.getString("ChargeCompleteSound");
 			if (s.isEmpty()) {

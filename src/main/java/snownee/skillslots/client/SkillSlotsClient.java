@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.item.ItemColor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.FastColor.ARGB32;
 import net.minecraft.world.level.ItemLike;
 import snownee.skillslots.SkillSlotsCommonConfig;
 import snownee.skillslots.SkillSlotsHandler;
@@ -39,12 +40,13 @@ public final class SkillSlotsClient {
 		consumer.accept((stack, i) -> {
 			if (i == 1) {
 				int tier = UnlockSlotItem.getTier(stack);
+				// 1.21.1 renders item tint colors with their alpha channel, so these must stay opaque
 				return switch (tier) {
-					default -> 16733525;
-					case 1 -> 16777215;
-					case 2 -> 16777045;
-					case 3 -> 5636095;
-					case 4 -> 16733695;
+					default -> ARGB32.opaque(0xFF5555);
+					case 1 -> ARGB32.opaque(0xFFFFFF);
+					case 2 -> ARGB32.opaque(0xFFFF55);
+					case 3 -> ARGB32.opaque(0x55FFFF);
+					case 4 -> ARGB32.opaque(0xFF55FF);
 				};
 			}
 			return -1;
@@ -59,8 +61,7 @@ public final class SkillSlotsClient {
 		SkillSlotsHandler handler = SkillSlotsHandler.of(mc.player);
 		while (kbOpen.consumeClick()) {
 			if (SkillSlotsCommonConfig.playerCustomizable && mc.player.isShiftKeyDown()) {
-				COpenContainerPacket.I.sendToServer($ -> {
-				});
+				COpenContainerPacket.send();
 			} else {
 				mc.setScreen(new UseScreen());
 			}
