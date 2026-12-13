@@ -3,7 +3,6 @@ package snownee.skillslots;
 import java.util.BitSet;
 import java.util.function.Predicate;
 
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.core.Holder;
@@ -60,7 +59,6 @@ public class SkillSlotsHandler extends SimpleContainer {
 		return null;
 	}
 
-	@NotNull
 	public static SkillSlotsHandler of(Player player) {
 		return ((SkillSlotsPlayer) player).skillslots$getHandler();
 	}
@@ -158,7 +156,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 	}
 
 	@Override
-	public @NotNull ListTag createTag(HolderLookup.Provider registries) {
+	public ListTag createTag(HolderLookup.Provider registries) {
 		ListTag listTag = new ListTag();
 		for (int i = 0; i < MAX_SLOTS; i++) {
 			ItemStack stack = getItem(i);

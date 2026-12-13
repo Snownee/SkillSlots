@@ -1,19 +1,126 @@
 # Skill Slots
 
-Skill Slots is a mod that adds player skill slots for item-based skills. You can use KubeJS or Java code to create your
-own skills.
+Skill Slots is a [Fabric](https://fabricmc.net/) mod for Minecraft **1.21 – 1.21.1** that adds player skill slots for
+item-based skills. Any item with a right-click function can become a skill: put it in a slot, press the bound key and
+use it without holding it in your hand. Mod authors can register their own skill implementations in Java.
+
+## Requirements
+
+| Requirement    | Version             |
+|----------------|---------------------|
+| Minecraft      | 1.21 – 1.21.1       |
+| Fabric Loader  | 0.16 or newer       |
+| Fabric API     | 0.116 or newer      |
+| [Kiwi]         | 15.x for Fabric     |
+| Java           | 21                  |
+
+[JEI] is optional and only adds recipe-viewer integration. Cloth Config and Mod Menu are optional and only provide an
+in-game config screen.
+
+[Kiwi]: https://modrinth.com/mod/kiwi
+[JEI]: https://modrinth.com/mod/jei
+
+## Using skill slots
+
+- **Skill Selection** is opened with `R` by default (rebindable under *Controls > Skill Slots*). It shows the skill
+  dial: click a skill or press its *Use Skill N* key to activate it. The *Use Skill 1-4* keys are unbound by default.
+- **Change skills** is opened with `Sneak + R` or by clicking an empty unlocked slot in the dial. This is disabled when
+  `playerCustomizable` is set to `false` in the config.
+- Only items in the `skillslots:skill` item tag can be placed into a skill slot. The default tag contains ender pearls,
+  goat horns, potions, flint and steel, fire charges, wind charges, shears, snowballs, eggs, ender eyes and experience
+  bottles.
+- A player starts with `slots.beginnerSlots` slots (`0` by default) and can unlock up to `slots.maxSlots` (`3` by
+  default, at most 4) with **Slot Unlock** items. By default one is obtained by stonecutting an echo shard; set
+  `modules.slot_unlock_recipe` to `false` to remove that recipe. Tiered unlock items must be used in order, while
+  *Force applying* variants (available in the creative inventory) ignore the order.
+- Skills that can be toggled (passive skills) are switched on and off instead of being used.
+- Custom skills that define a charge duration fill up over time, and faster when the player damages mobs. The dial shows
+  the charge progress, or the item cooldown for the default item skill.
+
+## Commands
+
+All commands require permission level 2.
+
+| Command                                          | Description                                         |
+|--------------------------------------------------|-----------------------------------------------------|
+| `/skillslots fill [<targets>]`                   | Fill the charge progress of all skills.             |
+| `/skillslots empty [<targets>]`                  | Reset the charge progress of all skills.            |
+| `/skillslots level add <targets> <level>`        | Add unlocked slots, clamped to the configured range.|
+| `/skillslots level set <targets> <level>`        | Set the number of unlocked slots.                   |
+
+## Configuration
+
+The config file is `config/skillslots-common.yaml`:
+
+```yaml
+modules:
+  slot_unlock_recipe: true
+naturallyCharging: true
+damageAcceleration: 1.0
+interruptedOnHurt: false
+playChargeCompleteSound: true
+playerCustomizable: true
+slots:
+  maxSlots: 3
+  beginnerSlots: 0
+```
+
+| Option | Description |
+|--------|-------------|
+| `modules.slot_unlock_recipe` | Whether the stonecutting recipe turning an echo shard into a slot unlock is loaded. |
+| `naturallyCharging` | Skill charges refill over time. Disable to only refill them by damaging mobs. |
+| `damageAcceleration` | How much damaging mobs speeds up refilling (`0`-`10`). |
+| `interruptedOnHurt` | Cancel an in-progress skill use when the player takes damage. |
+| `playChargeCompleteSound` | Play a sound when a skill finishes charging. |
+| `playerCustomizable` | Allow players to change their skill slots on their own. |
+| `slots.maxSlots` | Maximum number of skill slots a player can unlock (`1`-`4`). Requires a level restart. |
+| `slots.beginnerSlots` | Number of skill slots a new player starts with (`0`-`4`). Requires a level restart. |
+
+## Adding items to the skill tag
+
+Items become usable in skill slots by being added to the `skillslots:skill` item tag. A datapack adds entries with a
+file at `data/skillslots/tags/item/skill.json`:
+
+```json
+{
+  "replace": false,
+  "values": [
+    "minecraft:diamond",
+    "mymod:my_skill"
+  ]
+}
+```
+
+Items using the default skill implementation inherit the item's own right-click behaviour, cooldown and use duration.
+
+## Customizing the default item skill
+
+The default skill reads its options from a `SkillSlots` compound in the item's `minecraft:custom_data` component:
+
+```mcfunction
+/give @s minecraft:diamond[minecraft:custom_data={SkillSlots:{UseDuration:20,IconScale:1.5,CanBeToggled:true,ChargeCompleteSound:"minecraft:entity.player.levelup"}}]
+```
+
+| Key | Type | Description |
+|-----|------|-------------|
+| `UseDuration` | int | Ticks the skill takes to use once activated. Defaults to the item's own use duration (instruments and throwable potions default to `0`); `0` activates instantly. |
+| `IconScale` | float | Multiplier for the item icon scale in the dial. |
+| `AlternativeAmount` | int | Number shown in the corner of the dial instead of the stack size. |
+| `CanBeToggled` | boolean | Makes the skill a passive skill the player can toggle on and off. |
+| `ChargeCompleteSound` | string | Sound event played when the skill finishes charging. Use an empty string to mute it. |
+
+## KubeJS (NeoForge)
+
+KubeJS 1.21.1 is NeoForge-only, so these scripts only apply to NeoForge builds of the game. The example is written
+for KubeJS 7 (1.21.1) and lives in `kubejs/server_scripts/`:
 
 ```js
-// priority: 0
-// Server script
-
-// Make your item can be put in skill slots
-// If the item already has a right-click function, the skill already works now
+// Make your item placeable in skill slots
 ServerEvents.tags('item', event => {
-    event.add('skillslots:skill', 'minecraft:diamond')
+    event.get('skillslots:skill').add('minecraft:diamond')
 })
 
-// Of course, you can use KubeJS to create an item, and add some fancy right-click function to it
+// If the item already has a right-click function, the skill works as-is
 ItemEvents.rightClicked('minecraft:diamond', event => {
     event.player.tell('You right clicked a diamond!')
     // Cooldown, works
@@ -22,22 +129,22 @@ ItemEvents.rightClicked('minecraft:diamond', event => {
 
 // This event will also be called when using the skill
 BlockEvents.rightClicked(event => {
-    // Check the item cooldown by yourself
     event.player.tell('You right clicked a block!')
 })
 
-// Here you will know how to get access to the skill slots from a player
+// How to access a player's skill slots
 ItemEvents.rightClicked('minecraft:emerald', event => {
     let handler = Java.loadClass('snownee.skillslots.SkillSlotsHandler').of(event.player)
 
     let diamond = Item.of('minecraft:diamond')
-    // Here are some NBT options to customize the skill
-    diamond.nbt = {}
-    diamond.nbt.SkillSlots = {
-        UseDuration: 20,
-        IconScale: 1.5,
-        // CanBeToggled: true, // make your skill work as a passive skill. the player can toggle it on/off
-        ChargeCompleteSound: 'minecraft:entity.player.levelup', // leave it empty to mute
+    // 1.21 stores item data in data components; this writes the minecraft:custom_data component
+    diamond.customData = {
+        SkillSlots: {
+            UseDuration: 20,
+            IconScale: 1.5,
+            // CanBeToggled: true, // make your skill work as a passive skill. the player can toggle it on/off
+            ChargeCompleteSound: 'minecraft:entity.player.levelup', // leave it empty to mute
+        }
     }
 
     // In config, you can disable the player ability to change skills
@@ -52,3 +159,120 @@ ItemEvents.rightClicked('minecraft:emerald', event => {
     }
 })
 ```
+
+## Writing a custom skill
+
+Skills are registered with a factory that turns an `ItemStack` into a `Skill`. The factory list is checked in order and
+a custom factory is inserted at the front, so it wins over the built-in `SimpleSkill` fallback. Register it from your
+`ModInitializer`:
+
+```java
+public final class MyMod implements ModInitializer {
+	public static final ResourceLocation MY_SKILL_ID = ResourceLocation.fromNamespaceAndPath("mymod", "my_skill");
+	public static final Item MY_SKILL = new Item(new Item.Properties());
+
+	@Override
+	public void onInitialize() {
+		Registry.register(BuiltInRegistries.ITEM, MY_SKILL_ID, MY_SKILL);
+		// Return null for stacks this factory does not handle
+		SkillSlots.registerSkillFactory(stack -> stack.is(MY_SKILL) ? new MySkill(stack) : null);
+	}
+}
+```
+
+A skill extends `Skill` (or `SimpleSkill` to reuse the right-click logic) and overrides the behaviour it needs:
+
+```java
+public final class MySkill extends Skill {
+	public MySkill(ItemStack item) {
+		super(item);
+	}
+
+	@Override
+	public int getChargeDuration(Player player) {
+		return 100; // ticks needed to charge the skill; 0 means no charging
+	}
+
+	@Override
+	public int getUseDuration() {
+		return 20; // ticks the skill takes to use once activated
+	}
+
+	@Override
+	public boolean canUse(Player player) {
+		return super.canUse(player) && !player.getCooldowns().isOnCooldown(item.getItem());
+	}
+
+	@Override
+	public void finishUsing(Player player, int slot) {
+		player.getCooldowns().addCooldown(item.getItem(), 200);
+		if (!player.level().isClientSide) {
+			player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200, 1));
+		}
+	}
+}
+```
+
+Other methods of interest:
+
+| Method | Description |
+|--------|-------------|
+| `startUsing` / `abortUsing` | Called when the skill starts or is cancelled before it finishes. |
+| `canBeToggled` / `onToggled` | Turn the skill into a passive skill and handle its on/off state. |
+| `getChargeSpeed` | Multiplier applied to charge progress each tick. |
+| `isConflicting` | Return `true` to prevent two skills from being placed in slots at the same time. |
+| `getChargeCompleteSound` | Sound played when the charge completes; return `null` to mute it. |
+| `getDisplayNameInternal` / `getActionDescription` | Name shown in the dial and its action tooltip. |
+
+Every skill class also needs a client handler, looked up by the exact skill class. It draws the icon in the dial and
+picks the dial color, and is registered in a `ClientModInitializer`:
+
+```java
+public final class MyModClient implements ClientModInitializer {
+	@Override
+	public void onInitializeClient() {
+		SkillSlotsClient.registerClientHandler(MySkill.class, new SkillClientHandler<MySkill>() {
+			@Override
+			public void renderGUI(MySkill skill, GuiGraphics graphics, float xCenter, float yCenter, float scale,
+					float alpha, int textColor, MutableInt textYOffset) {
+				if (alpha <= 0.3F) {
+					return;
+				}
+				graphics.pose().pushPose();
+				graphics.pose().translate(xCenter, yCenter, 0);
+				graphics.pose().scale(1.5F, 1.5F, 1);
+				graphics.pose().translate(-8, -8, 0);
+				graphics.renderItem(Minecraft.getInstance().player, skill.item, 0, 0, 0);
+				graphics.pose().popPose();
+			}
+
+			@Override
+			public void pickColor(MySkill skill, IntUnaryOperator saturationModifier) {
+				skill.color = saturationModifier.applyAsInt(ClientProxy.pickItemColor(skill.item, skill.color));
+			}
+		});
+	}
+}
+```
+
+The skill slots of a player are accessible through `SkillSlotsHandler.of(player)`: `skills` holds the registered skill
+instances, `toggles` the activated passive skills, `getContainerSize()` the number of unlocked slots, and `getItem` /
+`setItem` read and write the items in the slots. `findActivatedPassiveSkill(predicate)` returns the slot of the first
+activated passive skill matching the predicate.
+
+> Complete examples of the Java API are in the development-only test mod, see
+> [`SkillSlotsTestMod`](src/testmod/java/snownee/skillslots/testmod/SkillSlotsTestMod.java): `TestSkill` is an active
+> skill with charging and a cooldown, `ToggleTestSkill` is a passive skill.
+
+## Building
+
+The project uses Gradle with Fabric Loom and requires Java 21.
+
+```bash
+./gradlew build        # builds the mod jar into build/libs
+./gradlew runClient    # runs a development client with the bundled test mod
+./gradlew runDatagen   # regenerates recipes and language files into src/main/generated
+```
+
+The test mod in [`src/testmod`](src/testmod/) is only put on the classpath of the development runs; it is not part of
+the released jar.

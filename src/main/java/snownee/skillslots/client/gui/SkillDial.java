@@ -23,6 +23,10 @@ public final class SkillDial {
 	private static final float HOVER_HALF_SIZE = 5F;
 	private static final float HOVER_RANGE = 10F;
 	private static final float BORDER = 3F;
+	/**
+	 * Fraction of the border brightness lost from the top vertex of a diamond to its bottom one.
+	 */
+	private static final float BORDER_DARKNESS = .6F;
 	private static final float SHADOW = 5F;
 	private static final float SHADOW_HOVER = 6F;
 
@@ -116,27 +120,38 @@ public final class SkillDial {
 		}
 
 		float border = halfSize + BORDER * scale;
-		buffer.addVertex(matrix, centerX, centerY - halfSize, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX + halfSize, centerY, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX + border, centerY, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX, centerY - border, 0.0F).setColor(r, g, b, a);
+		float topY = centerY - halfSize;
+		float span = halfSize * 2F;
+		addBorderVertex(buffer, matrix, centerX, centerY - halfSize, topY, span, r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX + halfSize, centerY, topY, span, r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX + border, centerY, topY, span, r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX, centerY - border, topY, span, r, g, b, a);
 
-		buffer.addVertex(matrix, centerX, centerY + border, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX + border, centerY, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX + halfSize, centerY, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX, centerY + halfSize, 0.0F).setColor(r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX, centerY + border, topY, span, r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX + border, centerY, topY, span, r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX + halfSize, centerY, topY, span, r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX, centerY + halfSize, topY, span, r, g, b, a);
 
-		buffer.addVertex(matrix, centerX, centerY + halfSize, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX - halfSize, centerY, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX - border, centerY, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX, centerY + border, 0.0F).setColor(r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX, centerY + halfSize, topY, span, r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX - halfSize, centerY, topY, span, r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX - border, centerY, topY, span, r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX, centerY + border, topY, span, r, g, b, a);
 
-		buffer.addVertex(matrix, centerX, centerY - border, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX - border, centerY, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX - halfSize, centerY, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX, centerY - halfSize, 0.0F).setColor(r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX, centerY - border, topY, span, r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX - border, centerY, topY, span, r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX - halfSize, centerY, topY, span, r, g, b, a);
+		addBorderVertex(buffer, matrix, centerX, centerY - halfSize, topY, span, r, g, b, a);
 		BufferUploader.drawWithShader(buffer.buildOrThrow());
 		return halfSize;
+	}
+
+	/**
+	 * Draws a border vertex, darkening it by its vertical position so the border fades from the top of the diamond
+	 * to its bottom.
+	 */
+	private static void addBorderVertex(BufferBuilder buffer, Matrix4f matrix, float x, float y, float topY, float span, float r, float g, float b, float a) {
+		float factor = 1F - BORDER_DARKNESS * Mth.clamp((y - topY) / span, 0F, 1F);
+		buffer.addVertex(matrix, x, y, 0.0F).setColor(r * factor, g * factor, b * factor, a);
 	}
 
 	/**

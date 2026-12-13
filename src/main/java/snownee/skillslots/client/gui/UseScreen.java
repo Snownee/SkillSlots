@@ -32,6 +32,11 @@ import snownee.skillslots.util.ClientProxy;
 public class UseScreen extends Screen {
 
 	private static final Component TITLE = Component.translatable("gui.skillslots.use.title");
+	private static final Component LOCK_ICON = Component.literal("🔒").withStyle(ChatFormatting.GRAY);
+	/**
+	 * The lock is drawn larger than the text, so its line is taller than the one of the name.
+	 */
+	private static final float LOCK_SCALE = 1.25F;
 
 	private final SkillDial dial = new SkillDial();
 	private final Component[] names = new Component[4];
@@ -164,12 +169,12 @@ public class UseScreen extends Screen {
 			name = names[index];
 		}
 		Objects.requireNonNull(minecraft);
-		SkillClientHandler<Skill> handler = null;
+		SkillClientHandler<Skill> clientHandler = null;
 		if (!skill.isEmpty()) {
-			handler = SkillSlotsClient.getClientHandler(skill);
+			clientHandler = SkillSlotsClient.getClientHandler(skill);
 		}
-		if (handler != null) {
-			float progress = handler.getDisplayChargeProgress(skill, minecraft.player, pTicks);
+		if (clientHandler != null) {
+			float progress = clientHandler.getDisplayChargeProgress(skill, minecraft.player, pTicks);
 			if (progress != 1) {
 				float percent = 100 * progress;
 				name = Component.literal((int) percent + "%");
@@ -177,13 +182,29 @@ public class UseScreen extends Screen {
 		}
 
 		if (skill.isEmpty()) {
-			matrix.translate(xCenter, yCenter - 3, 0);
-			matrix.scale(0.75f, 0.75f, 0.75f);
+			boolean locked = index >= handler.getContainerSize();
+			float nameScale = 0.75F;
+			float nameY = yCenter - 3;
+			if (locked) {
+				// Center the lock and the name together on the diamond, as one block
+				float lockHeight = font.lineHeight * LOCK_SCALE;
+				float nameHeight = font.lineHeight * nameScale;
+				float gap = 1F;
+				float top = yCenter - (lockHeight + gap + nameHeight) / 2F;
+				matrix.pushPose();
+				matrix.translate(xCenter, top, 0);
+				matrix.scale(LOCK_SCALE, LOCK_SCALE, LOCK_SCALE);
+				graphics.drawCenteredString(font, LOCK_ICON, 0, 0, textColor);
+				matrix.popPose();
+				nameY = top + lockHeight + gap;
+			}
+			matrix.translate(xCenter, nameY, 0);
+			matrix.scale(nameScale, nameScale, nameScale);
 			graphics.drawCenteredString(font, name, 0, 0, textColor);
 		} else {
-			if (handler != null) {
+			if (clientHandler != null) {
 				MutableInt textYOffset = new MutableInt(0);
-				handler.renderGUI(skill, graphics, xCenter, yCenter, dial.getScale(index), openTick, textColor, textYOffset);
+				clientHandler.renderGUI(skill, graphics, xCenter, yCenter, dial.getScale(index), openTick, textColor, textYOffset);
 				if (textYOffset.getValue() != Integer.MIN_VALUE) {
 					matrix.translate(xCenter, yCenter + 10 + textYOffset.getValue(), 300);
 					matrix.scale(0.75f, 0.75f, 0.75f);
