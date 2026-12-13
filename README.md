@@ -100,19 +100,25 @@ Items using the default skill implementation inherit the item's own right-click 
 
 ## Customizing the default item skill
 
-The default skill reads its options from a `SkillSlots` compound in the item's `minecraft:custom_data` component:
+The default skill reads its options from the `skillslots:skill` data component. Every option is an override: an item
+without the component behaves exactly like the plain item, and an item with it keeps the default for every option it
+does not set.
 
 ```mcfunction
-/give @s minecraft:diamond[minecraft:custom_data={SkillSlots:{UseDuration:20,IconScale:1.5,CanBeToggled:true,ChargeCompleteSound:"minecraft:entity.player.levelup"}}]
+/give @s minecraft:diamond[skillslots:skill={use_duration:20,icon_scale:1.5,can_be_toggled:true,charge_complete_sound:"minecraft:entity.player.levelup"}]
 ```
 
 | Key | Type | Description |
 |-----|------|-------------|
-| `UseDuration` | int | Ticks the skill takes to use once activated. Defaults to the item's own use duration (instruments and throwable potions default to `0`); `0` activates instantly. |
-| `IconScale` | float | Multiplier for the item icon scale in the dial. |
-| `AlternativeAmount` | int | Number shown in the corner of the dial instead of the stack size. |
-| `CanBeToggled` | boolean | Makes the skill a passive skill the player can toggle on and off. |
-| `ChargeCompleteSound` | string | Sound event played when the skill finishes charging. Use an empty string to mute it. |
+| `use_duration` | int | Ticks the skill takes to use once activated. Defaults to the item's own use duration (instruments and throwable potions default to `0`); `0` activates instantly. |
+| `icon_scale` | float | Multiplier for the item icon scale in the dial. |
+| `alternative_amount` | int | Number shown in the corner of the dial instead of the stack size. |
+| `can_be_toggled` | boolean | Makes the skill a passive skill the player can toggle on and off. |
+| `charge_complete_sound` | string | Sound event played when the skill finishes charging. Use an empty string to mute it. |
+
+While a skill is being used, the item also carries the `skillslots:using` component, so other mods can tell a skill
+use from a normal one (`SkillUsage.isUsing(stack)`). It is a transient marker: it is synced to the client but never
+saved to disk.
 
 ## KubeJS (NeoForge)
 
@@ -141,16 +147,9 @@ BlockEvents.rightClicked(event => {
 ItemEvents.rightClicked('minecraft:emerald', event => {
     let handler = Java.loadClass('snownee.skillslots.SkillSlotsHandler').of(event.player)
 
-    let diamond = Item.of('minecraft:diamond')
-    // 1.21 stores item data in data components; this writes the minecraft:custom_data component
-    diamond.customData = {
-        SkillSlots: {
-            UseDuration: 20,
-            IconScale: 1.5,
-            // CanBeToggled: true, // make your skill work as a passive skill. the player can toggle it on/off
-            ChargeCompleteSound: 'minecraft:entity.player.levelup', // leave it empty to mute
-        }
-    }
+    // 1.21 stores item data in data components; this parses an item with the skillslots:skill component
+    // add `can_be_toggled: true` to make your skill work as a passive skill
+    let diamond = Item.of('minecraft:diamond[skillslots:skill={use_duration:20,icon_scale:1.5,charge_complete_sound:"minecraft:entity.player.levelup"}]')
 
     // In config, you can disable the player ability to change skills
     // Here is an example to change the skill through KubeJS
@@ -217,6 +216,9 @@ public final class MySkill extends Skill {
 	}
 }
 ```
+
+`SimpleSkill` reads the `skillslots:skill` component for the use duration, the toggle flag, the charge complete sound
+and the dial rendering. Other skills can read the same component with `SkillData.of(item)`.
 
 Other methods of interest:
 

@@ -3,10 +3,14 @@ package snownee.skillslots;
 import com.mojang.brigadier.CommandDispatcher;
 
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.Unit;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,16 +28,34 @@ import snownee.skillslots.menu.PlaceMenu;
 import snownee.skillslots.network.SAbortUsingPacket;
 import snownee.skillslots.network.SSyncSlotsPacket;
 import snownee.skillslots.skill.SimpleSkill;
+import snownee.skillslots.skill.SkillData;
 import snownee.skillslots.util.CommonProxy;
 
 @KiwiModule(modId = SkillSlots.ID)
 public class SkillSlotsModule extends AbstractModule {
 	public static final TagKey<Item> SKILL = itemTag(SkillSlots.ID, "skill");
+	@KiwiModule.Name("skill")
+	public static final KiwiGO<DataComponentType<SkillData>> SKILL_DATA = go(
+			() -> DataComponentType.<SkillData>builder()
+					.persistent(SkillData.CODEC)
+					.networkSynchronized(SkillData.STREAM_CODEC)
+					.build(),
+			Registries.DATA_COMPONENT_TYPE);
+
+	/**
+	 * A transient marker: it is synced to the client, but never saved to disk.
+	 */
+	@KiwiModule.Name("using")
+	public static final KiwiGO<DataComponentType<Unit>> USING = go(
+			() -> DataComponentType.<Unit>builder()
+					.networkSynchronized(StreamCodec.unit(Unit.INSTANCE))
+					.build(),
+			Registries.DATA_COMPONENT_TYPE);
 	@KiwiModule.Category(Categories.TOOLS_AND_UTILITIES)
 	public static final KiwiGO<UnlockSlotItem> UNLOCK_SLOT = go(UnlockSlotItem::new);
 	public static final KiwiGO<MenuType<PlaceMenu>> PLACE = go(() -> new MenuType<>(PlaceMenu::new, FeatureFlags.VANILLA_SET));
 	public static final KiwiGO<SoundEvent> HOVER_SOUND = go(() -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(SkillSlots.ID, "hover")));
-	public static final KiwiGO<SoundEvent> POTION_CHARGE_COMPLETE_SOUND = go(() -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(SkillSlots.ID, "potion_charge_complete")));
+	public static final KiwiGO<SoundEvent> POTION_CHARGE_COMPLETE_SOUND = go(() -> SoundEvent.createVariableRangeEvent(SkillData.DEFAULT_CHARGE_COMPLETE_SOUND));
 	public static final KiwiGO<SoundEvent> USE_SHORT_SOUND = go(() -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(SkillSlots.ID, "use_short")));
 	public static final KiwiGO<SoundEvent> USE_LONG_SOUND = go(() -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(SkillSlots.ID, "use_long")));
 

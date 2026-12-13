@@ -1,11 +1,10 @@
 package snownee.skillslots.skill;
 
+import java.util.OptionalInt;
+
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.core.Holder;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
@@ -25,7 +24,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import snownee.skillslots.SkillSlotsHandler;
 import snownee.skillslots.util.CommonProxy;
-import snownee.skillslots.util.StackData;
 
 public class SimpleSkill extends Skill {
 
@@ -41,7 +39,7 @@ public class SimpleSkill extends Skill {
 		ServerPlayer serverPlayer = level.isClientSide ? null : (ServerPlayer) player;
 		ItemStack prev = player.getMainHandItem();
 		ItemStack copy = this.item.copy();
-		StackData.updateSkillTag(copy, tag -> tag.putBoolean("IsUsing", true));
+		SkillUsage.setUsing(copy, true);
 		Inventory inventory = player.getInventory();
 		inventory.items.set(inventory.selected, copy); // avoid emit game event
 		player.setItemInHand(InteractionHand.MAIN_HAND, copy);
@@ -80,7 +78,7 @@ public class SimpleSkill extends Skill {
 		}
 
 		ItemStack now = player.getMainHandItem();
-		StackData.updateSkillTag(now, tag -> tag.remove("IsUsing"));
+		SkillUsage.setUsing(now, false);
 		if (!ItemStack.matches(item, now)) {
 			SkillSlotsHandler handler = SkillSlotsHandler.of(player);
 			if (handler.canPlaceItem(slot, now)) {
@@ -98,9 +96,9 @@ public class SimpleSkill extends Skill {
 
 	@Override
 	public int getUseDuration() {
-		CompoundTag tag = StackData.skillTag(item);
-		if (tag != null && tag.contains("UseDuration", Tag.TAG_ANY_NUMERIC)) {
-			return tag.getInt("UseDuration");
+		OptionalInt duration = SkillData.of(item).useDuration();
+		if (duration.isPresent()) {
+			return duration.getAsInt();
 		}
 		if (item.getItem() instanceof InstrumentItem || item.getItem() instanceof ThrowablePotionItem) {
 			return 0;
@@ -110,11 +108,7 @@ public class SimpleSkill extends Skill {
 
 	@Override
 	public boolean canBeToggled() {
-		CompoundTag tag = StackData.skillTag(item);
-		if (tag != null && tag.contains("CanBeToggled", Tag.TAG_BYTE)) {
-			return tag.getBoolean("CanBeToggled");
-		}
-		return false;
+		return SkillData.of(item).canBeToggled();
 	}
 
 
@@ -125,17 +119,6 @@ public class SimpleSkill extends Skill {
 
 	@Override
 	public @Nullable Holder<SoundEvent> getChargeCompleteSound() {
-		CompoundTag tag = StackData.skillTag(item);
-		if (tag != null && tag.contains("ChargeCompleteSound", Tag.TAG_STRING)) {
-			String s = tag.getString("ChargeCompleteSound");
-			if (s.isEmpty()) {
-				return null;
-			}
-			ResourceLocation id = ResourceLocation.tryParse(s);
-			if (id != null) {
-				return Holder.direct(SoundEvent.createVariableRangeEvent(id));
-			}
-		}
-		return super.getChargeCompleteSound();
+		return SkillData.of(item).chargeCompleteSoundHolder().orElse(null);
 	}
 }
