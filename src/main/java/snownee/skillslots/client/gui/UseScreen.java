@@ -3,7 +3,6 @@ package snownee.skillslots.client.gui;
 import java.util.Objects;
 
 import org.apache.commons.lang3.mutable.MutableInt;
-import org.joml.Matrix4f;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -34,7 +33,7 @@ public class UseScreen extends Screen {
 
 	private static final Component TITLE = Component.translatable("gui.skillslots.use.title");
 
-	private final float[] scales = new float[4];
+	private final SkillDial dial = new SkillDial();
 	private final Component[] names = new Component[4];
 	private SkillSlotsHandler handler;
 	private boolean closing;
@@ -83,24 +82,26 @@ public class UseScreen extends Screen {
 		}
 
 		int oClickIndex = clickIndex;
-		float offset = 35 + openTick * 25;
-		if (SkillSlotsCommonConfig.maxSlots == 1) {
-			drawButton(graphics, xCenter, yCenter, mouseX, mouseY, 0, pTicks);
-		} else if (SkillSlotsCommonConfig.maxSlots == 2) {
-			drawButton(graphics, xCenter - offset, yCenter, mouseX, mouseY, 0, pTicks);
-			drawButton(graphics, xCenter + offset, yCenter, mouseX, mouseY, 1, pTicks);
-		} else if (SkillSlotsCommonConfig.maxSlots == 3) {
-			drawButton(graphics, xCenter - offset, yCenter, mouseX, mouseY, 0, pTicks);
-			drawButton(graphics, xCenter, yCenter - offset, mouseX, mouseY, 1, pTicks);
-			drawButton(graphics, xCenter + offset, yCenter, mouseX, mouseY, 2, pTicks);
-		} else if (SkillSlotsCommonConfig.maxSlots == 4) {
-			drawButton(graphics, xCenter - offset, yCenter, mouseX, mouseY, 0, pTicks);
-			drawButton(graphics, xCenter, yCenter - offset, mouseX, mouseY, 1, pTicks);
-			drawButton(graphics, xCenter + offset, yCenter, mouseX, mouseY, 2, pTicks);
-			drawButton(graphics, xCenter, yCenter + offset, mouseX, mouseY, 3, pTicks);
+		int count = SkillSlotsCommonConfig.maxSlots;
+		float offset = SkillDial.radius(openTick, 1F);
+		int hovered = -1;
+		if (!closing && openTick == 1) {
+			if (useIndex == -1) {
+				hovered = SkillDial.hoverIndex(mouseX, mouseY, xCenter, yCenter, offset, 1F, count, handler.getContainerSize());
+			} else if (useIndex < handler.getContainerSize() && SkillDial.isHovered(useIndex, mouseX, mouseY, xCenter, yCenter, offset, 1F, count)) {
+				hovered = useIndex;
+			}
+		}
+		clickIndex = hovered;
+		if (hovered != -1 && handler.skills.get(hovered).isEmpty()) {
+			hovered = -1;
+		}
+		dial.tick(pTicks, hovered);
+		for (int i = 0; i < count; i++) {
+			drawButton(graphics, xCenter, yCenter, offset, count, i, hovered == i, pTicks);
 		}
 		if (clickIndex < 0) {
-			int range = SkillSlotsCommonConfig.maxSlots == 1 ? 60 : 120;
+			int range = count == 1 ? 60 : 120;
 			boolean out = Math.abs(mouseX - xCenter) + Math.abs(mouseY - yCenter) > range;
 			clickIndex = out ? -2 : -1;
 		} else {
@@ -120,135 +121,38 @@ public class UseScreen extends Screen {
 	}
 
 	@SuppressWarnings("null")
-	private void drawButton(GuiGraphics graphics, float xCenter, float yCenter, int mouseX, int mouseY, int index, float pTicks) {
+	private void drawButton(GuiGraphics graphics, float dialX, float dialY, float offset, int count, int index, boolean hover, float pTicks) {
 		Skill skill = handler.skills.get(index);
-		float a = .5F * openTick;
+		float xCenter = SkillDial.centerX(index, count, dialX, offset);
+		float yCenter = SkillDial.centerY(index, count, dialY, offset);
+		boolean emphasize = handler.toggles.get(index) || useIndex == index;
 
-		float hd = 40;
-		boolean hover = !closing && openTick == 1 && index < handler.getContainerSize() && Math.abs(mouseX - xCenter) + Math.abs(mouseY - yCenter) < hd + 10;
-		hover = hover && (useIndex == index || useIndex == -1);
-		if (hover) {
-			clickIndex = index;
-			if (skill.isEmpty()) {
-				hover = false;
-			}
-		} else if (clickIndex == index) {
-			clickIndex = -1;
-		}
-
-		scales[index] += (hover ? pTicks : -pTicks) * 0.5f;
-		scales[index] = Mth.clamp(scales[index], 0, 1);
-		hd += scales[index] * 5;
-
-		float r, g, b;
-		if (hover) {
-			int color = skill.color;
-			float scale = scales[index] * .2f;
-			r = Math.max(.1F, (color >> 16 & 255) / 255.0F * scale);
-			g = Math.max(.1F, (color >> 8 & 255) / 255.0F * scale);
-			b = Math.max(.1F, (color & 255) / 255.0F * scale);
-		} else {
-			r = .1F;
-			g = .1F;
-			b = .1F;
-		}
-		PoseStack matrix = graphics.pose();
-		Matrix4f matrix4f = matrix.last().pose();
-		RenderSystem.enableBlend();
-		RenderSystem.defaultBlendFunc();
-		RenderSystem.setShader(GameRenderer::getPositionColorShader);
-		BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-		buffer.addVertex(matrix4f, xCenter - hd, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter, yCenter + hd, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter + hd, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter, yCenter - hd, 0.0F).setColor(r, g, b, a);
-
-		a = .75f * openTick;
-		if (hover || handler.toggles.get(index) || useIndex == index) {
-			int color = skill.color;
-			float scale = scales[index];
-			if (!hover) {
-				scale = Math.max(scale, .75f);
-			}
-			r = Math.max(.1F, (color >> 16 & 255) / 255.0F * scale);
-			g = Math.max(.1F, (color >> 8 & 255) / 255.0F * scale);
-			b = Math.max(.1F, (color & 255) / 255.0F * scale);
-		}
-
-		float hdborder = hd + 3;
-
-		buffer.addVertex(matrix4f, xCenter, yCenter - hd, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter + hd, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter + hdborder, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter, yCenter - hdborder, 0.0F).setColor(r, g, b, a);
-
-		buffer.addVertex(matrix4f, xCenter, yCenter + hdborder, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter + hdborder, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter + hd, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter, yCenter + hd, 0.0F).setColor(r, g, b, a);
-
-		buffer.addVertex(matrix4f, xCenter, yCenter + hd, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter - hd, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter - hdborder, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter, yCenter + hdborder, 0.0F).setColor(r, g, b, a);
-
-		buffer.addVertex(matrix4f, xCenter, yCenter - hdborder, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter - hdborder, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter - hd, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter, yCenter - hd, 0.0F).setColor(r, g, b, a);
-		BufferUploader.drawWithShader(buffer.buildOrThrow());
+		float hd = dial.renderBody(graphics, index, xCenter, yCenter, 1F, openTick, hover, emphasize, .1F, skill.color);
 
 		if (useIndex == index) {
+			PoseStack matrix = graphics.pose();
+			BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
 			float h = hd * 2 * useTicks / useTicksTotal - hd;
 			float ia = openTick * .2f;
-			buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-			buffer.addVertex(matrix4f, xCenter - hd + Math.abs(h), yCenter - h, 0.0F).setColor(1, 1, 1, ia);
+			buffer.addVertex(matrix.last().pose(), xCenter - hd + Math.abs(h), yCenter - h, 0.0F).setColor(1, 1, 1, ia);
 			if (h > 0) {
-				buffer.addVertex(matrix4f, xCenter - hd, yCenter, 0.0F).setColor(1, 1, 1, ia);
+				buffer.addVertex(matrix.last().pose(), xCenter - hd, yCenter, 0.0F).setColor(1, 1, 1, ia);
 			}
-			buffer.addVertex(matrix4f, xCenter, yCenter + hd, 0.0F).setColor(1, 1, 1, ia);
+			buffer.addVertex(matrix.last().pose(), xCenter, yCenter + hd, 0.0F).setColor(1, 1, 1, ia);
 			if (h > 0) {
-				buffer.addVertex(matrix4f, xCenter + hd, yCenter, 0.0F).setColor(1, 1, 1, ia);
+				buffer.addVertex(matrix.last().pose(), xCenter + hd, yCenter, 0.0F).setColor(1, 1, 1, ia);
 			}
-			buffer.addVertex(matrix4f, xCenter + hd - Math.abs(h), yCenter - h, 0.0F).setColor(1, 1, 1, ia);
+			buffer.addVertex(matrix.last().pose(), xCenter + hd - Math.abs(h), yCenter - h, 0.0F).setColor(1, 1, 1, ia);
+			RenderSystem.enableBlend();
+			RenderSystem.defaultBlendFunc();
+			RenderSystem.setShader(GameRenderer::getPositionColorShader);
 			BufferUploader.drawWithShader(buffer.buildOrThrow());
 		}
 
-		float hdshadow;
-		if (hover) {
-			a = .3f * openTick;
-			hdshadow = hdborder + 6;
-		} else {
-			a = .2f * openTick;
-			hdshadow = hdborder + 5;
-		}
-		r = .1F;
-		g = .1F;
-		b = .1F;
-
-		buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-		buffer.addVertex(matrix4f, xCenter, yCenter - hdborder, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter + hdborder, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter + hdshadow, yCenter, 0.0F).setColor(r, g, b, 0);
-		buffer.addVertex(matrix4f, xCenter, yCenter - hdshadow, 0.0F).setColor(r, g, b, 0);
-
-		buffer.addVertex(matrix4f, xCenter, yCenter + hdshadow, 0.0F).setColor(r, g, b, 0);
-		buffer.addVertex(matrix4f, xCenter + hdshadow, yCenter, 0.0F).setColor(r, g, b, 0);
-		buffer.addVertex(matrix4f, xCenter + hdborder, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter, yCenter + hdborder, 0.0F).setColor(r, g, b, a);
-
-		buffer.addVertex(matrix4f, xCenter, yCenter + hdborder, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter - hdborder, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter - hdshadow, yCenter, 0.0F).setColor(r, g, b, 0);
-		buffer.addVertex(matrix4f, xCenter, yCenter + hdshadow, 0.0F).setColor(r, g, b, 0);
-
-		buffer.addVertex(matrix4f, xCenter, yCenter - hdshadow, 0.0F).setColor(r, g, b, 0);
-		buffer.addVertex(matrix4f, xCenter - hdshadow, yCenter, 0.0F).setColor(r, g, b, 0);
-		buffer.addVertex(matrix4f, xCenter - hdborder, yCenter, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix4f, xCenter, yCenter - hdborder, 0.0F).setColor(r, g, b, a);
-		BufferUploader.drawWithShader(buffer.buildOrThrow());
+		dial.renderShadow(graphics, xCenter, yCenter, hd, 1F, openTick, hover);
 
 		refreshName(index);
+		PoseStack matrix = graphics.pose();
 		matrix.pushPose();
 		int textAlpha = (int) (openTick * 255);
 		int textColor = textAlpha << 24 | 0xffffff;
@@ -279,7 +183,7 @@ public class UseScreen extends Screen {
 		} else {
 			if (handler != null) {
 				MutableInt textYOffset = new MutableInt(0);
-				handler.renderGUI(skill, graphics, xCenter, yCenter, scales[index], openTick, textColor, textYOffset);
+				handler.renderGUI(skill, graphics, xCenter, yCenter, dial.getScale(index), openTick, textColor, textYOffset);
 				if (textYOffset.getValue() != Integer.MIN_VALUE) {
 					matrix.translate(xCenter, yCenter + 10 + textYOffset.getValue(), 300);
 					matrix.scale(0.75f, 0.75f, 0.75f);
@@ -350,7 +254,7 @@ public class UseScreen extends Screen {
 			return;
 		}
 		clickIndex = i;
-		scales[i] = 1;
+		dial.setScale(i, 1);
 		handler.startUsing(clickIndex);
 		if (handler.useIndex == -1) {
 			onClose();
