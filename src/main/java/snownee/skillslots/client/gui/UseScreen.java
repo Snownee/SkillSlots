@@ -233,6 +233,13 @@ public class UseScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(double p_mouseClicked_1_, double p_mouseClicked_3_, int p_mouseClicked_5_) {
+		if (!closing && handler.useIndex != -1) {
+			// Any click cancels the use, except on the skill being used so a double click does not cancel it
+			if (clickIndex != handler.useIndex) {
+				abortUsing();
+			}
+			return true;
+		}
 		if (clickIndex == -2) { // click outside of main area
 			onClose();
 			return true;
@@ -253,10 +260,17 @@ public class UseScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(int key, int scanCode, int modifiers) {
-		if (closing || useIndex != -1) {
+		if (closing) {
 			return false;
 		}
 		InputConstants.Key pressedKey = InputConstants.getKey(key, scanCode);
+		if (handler.useIndex != -1 && isMovementKey(pressedKey)) {
+			abortUsing();
+			return true;
+		}
+		if (useIndex != -1) {
+			return false;
+		}
 		for (int i = 0; i < handler.getContainerSize(); i++) {
 			if (ClientProxy.getBoundKeyOf(SkillSlotsClient.kbUses[i]).equals(pressedKey)) {
 				startUse(i);
@@ -268,6 +282,25 @@ public class UseScreen extends Screen {
 			return true;
 		}
 		return super.keyPressed(key, scanCode, modifiers);
+	}
+
+	private boolean isMovementKey(InputConstants.Key pressedKey) {
+		Objects.requireNonNull(minecraft);
+		return ClientProxy.getBoundKeyOf(minecraft.options.keyUp).equals(pressedKey)
+				|| ClientProxy.getBoundKeyOf(minecraft.options.keyDown).equals(pressedKey)
+				|| ClientProxy.getBoundKeyOf(minecraft.options.keyLeft).equals(pressedKey)
+				|| ClientProxy.getBoundKeyOf(minecraft.options.keyRight).equals(pressedKey)
+				|| ClientProxy.getBoundKeyOf(minecraft.options.keyJump).equals(pressedKey);
+	}
+
+	/**
+	 * The screen keeps the player from moving, so the use can only be cancelled here by another click or
+	 * movement key, mirroring the input cancellation in the world.
+	 */
+	private void abortUsing() {
+		SkillSlotsClient.abortUsing();
+		useIndex = -1;
+		onClose();
 	}
 
 	private void startUse(int i) {

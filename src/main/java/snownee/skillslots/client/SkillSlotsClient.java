@@ -10,6 +10,7 @@ import com.google.common.collect.Maps;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.color.item.ItemColor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvent;
@@ -20,6 +21,7 @@ import snownee.skillslots.SkillSlotsHandler;
 import snownee.skillslots.SkillSlotsModule;
 import snownee.skillslots.client.gui.UseScreen;
 import snownee.skillslots.item.UnlockSlotItem;
+import snownee.skillslots.network.CAbortUsingPacket;
 import snownee.skillslots.network.COpenContainerPacket;
 import snownee.skillslots.skill.Skill;
 
@@ -29,6 +31,10 @@ public final class SkillSlotsClient {
 	// TODO key bind hint in the UI
 	public static final KeyMapping[] kbUses = new KeyMapping[SkillSlotsHandler.MAX_SLOTS];
 	private static final Map<Class<? extends Skill>, SkillClientHandler<?>> CLIENT_HANDLERS = Maps.newIdentityHashMap();
+	/**
+	 * Whether each interrupting input was held down on the previous client tick.
+	 */
+	private static final boolean[] lastInputs = new boolean[7];
 
 	static {
 		for (int i = 0; i < kbUses.length; i++) {
@@ -74,6 +80,45 @@ public final class SkillSlotsClient {
 				}
 			}
 		}
+		tickUsing(mc, handler);
+	}
+
+	/**
+	 * Cancels a skill with a use duration as soon as the player gives another input, so skills cannot be
+	 * used while walking, jumping or clicking. Only inputs pressed after the use started count, otherwise
+	 * a skill triggered while already moving would be cancelled immediately.
+	 */
+	private static void tickUsing(Minecraft mc, SkillSlotsHandler handler) {
+		Options options = mc.options;
+		boolean[] inputs = {
+				options.keyUp.isDown(),
+				options.keyDown.isDown(),
+				options.keyLeft.isDown(),
+				options.keyRight.isDown(),
+				options.keyJump.isDown(),
+				options.keyAttack.isDown(),
+				options.keyUse.isDown()};
+		// The use starts on this event, so its own tick is skipped to not cancel it with an input that
+		// happened before the player could even see it
+		if (handler.useIndex != -1 && handler.useTick > 0) {
+			for (int i = 0; i < inputs.length; i++) {
+				if (inputs[i] && !lastInputs[i]) {
+					abortUsing();
+					break;
+				}
+			}
+		}
+		System.arraycopy(inputs, 0, lastInputs, 0, inputs.length);
+	}
+
+	/**
+	 * Cancels the skill use of the local player and tells the server about it. Unlike
+	 * {@link SkillSlotsHandler#abortUsing()}, this is called when the client is the one interrupting.
+	 */
+	public static void abortUsing() {
+		SkillSlotsHandler handler = SkillSlotsHandler.of(Minecraft.getInstance().player);
+		handler.abortUsing();
+		CAbortUsingPacket.send();
 	}
 
 	public static void playSound(SoundEvent soundEvent) {

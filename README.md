@@ -36,6 +36,8 @@ in-game config screen.
 - Skills that can be toggled (passive skills) are switched on and off instead of being used.
 - Custom skills that define a charge duration fill up over time, and faster when the player damages mobs. The dial shows
   the charge progress, or the item cooldown for the default item skill.
+- Using a skill that has a use duration takes a moment. Starting to walk, jump or press the left/right mouse button
+  during that moment interrupts the skill; while the dial is open, moving or clicking interrupts it instead.
 
 ## Commands
 
