@@ -1,16 +1,16 @@
 {
-  "type": "minecraft:stonecutting",
   "fabric:load_conditions": [
     {
       "condition": "kiwi:is_loaded",
       "module": "skillslots:slot_unlock_recipe"
     }
   ],
+  "type": "minecraft:stonecutting",
   "ingredient": {
     "item": "minecraft:echo_shard"
   },
   "result": {
-    "id": "skillslots:unlock_slot",
-    "count": 1
+    "count": 1,
+    "id": "skillslots:unlock_slot"
   }
 }

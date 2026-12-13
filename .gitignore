@@ -17,6 +17,9 @@ out
 build
 .gradle
 
+# datagen cache
+src/main/generated/.cache/
+
 # other
 eclipse
 run

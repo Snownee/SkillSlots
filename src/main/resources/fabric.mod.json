@@ -23,6 +23,9 @@
     ],
     "jei_mod_plugin": [
       "snownee.skillslots.compat.JEIPlugin"
+    ],
+    "fabric-datagen": [
+      "snownee.skillslots.datagen.SkillSlotsDataGen"
     ]
   },
   "mixins": [ "skillslots.mixins.json" ],

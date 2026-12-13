@@ -84,6 +84,13 @@ loom {
     //accessWidenerPath = file("src/main/resources/${project.mod_id}.accesswidener")
 }
 
+// Generates the data pack files (recipes, ...) into src/main/generated via `gradlew runDatagen`.
+fabricApi {
+    configureDataGeneration {
+        modId = project.mod_id
+    }
+}
+
 processResources {
     inputs.property "version", realVersion
 
@@ -115,6 +122,8 @@ java {
 
 jar {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    // The hand-written English translations only exist to be merged by datagen
+    exclude("assets/${project.mod_id}/lang/en_us.existing.json")
     from("LICENSE") {
         rename { "${it}_${project.mod_name}" }
     }

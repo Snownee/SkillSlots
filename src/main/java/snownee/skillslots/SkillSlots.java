@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import com.google.common.collect.Lists;
 import com.mojang.logging.LogUtils;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import snownee.skillslots.skill.Skill;
 
@@ -16,6 +17,10 @@ public class SkillSlots {
 	public static final Logger LOGGER = LogUtils.getLogger();
 
 	public static final List<Function<ItemStack, Skill>> SKILL_FACTORIES = Lists.newArrayList();
+
+	public static ResourceLocation id(String path) {
+		return ResourceLocation.fromNamespaceAndPath(ID, path);
+	}
 
 	public static void registerSkillFactory(Function<ItemStack, Skill> factory) {
 		SKILL_FACTORIES.add(0, factory);
