@@ -227,6 +227,7 @@ Other methods of interest:
 | `getChargeSpeed` | Multiplier applied to charge progress each tick. |
 | `isConflicting` | Return `true` to prevent two skills from being placed in slots at the same time. |
 | `getChargeCompleteSound` | Sound played when the charge completes; return `null` to mute it. |
+| `getUseSound` | Sound played when the skill starts being used; defaults to `use_short` for skills with a use duration of at most 20 ticks and `use_long` above that, while skills without a use duration stay silent. Return `null` to mute it. |
 | `getDisplayNameInternal` / `getActionDescription` | Name shown in the dial and its action tooltip. |
 
 Every skill class also needs a client handler, looked up by the exact skill class. It draws the icon in the dial and

@@ -20,6 +20,10 @@ import snownee.skillslots.SkillSlotsModule;
 public abstract class Skill {
 	public static final Skill EMPTY = new Skill(ItemStack.EMPTY) {
 	};
+	/**
+	 * Skills that take at most this many ticks to use play the short default use sound.
+	 */
+	private static final int SHORT_USE_DURATION = 20;
 	public final ItemStack item;
 	public float progress;
 	public float speed = 1;
@@ -101,5 +105,20 @@ public abstract class Skill {
 	@Nullable
 	public Holder<SoundEvent> getChargeCompleteSound() {
 		return BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SkillSlotsModule.POTION_CHARGE_COMPLETE_SOUND.get());
+	}
+
+	/**
+	 * Sound played when the skill starts being used. Skills without a use duration are silent, the others
+	 * use the short sound up to {@link #SHORT_USE_DURATION} ticks and the long one above it. Return
+	 * {@code null} to mute it.
+	 */
+	@Nullable
+	public Holder<SoundEvent> getUseSound() {
+		int duration = getUseDuration();
+		if (duration == 0) {
+			return null;
+		}
+		SoundEvent sound = duration > SHORT_USE_DURATION ? SkillSlotsModule.USE_LONG_SOUND.get() : SkillSlotsModule.USE_SHORT_SOUND.get();
+		return BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound);
 	}
 }

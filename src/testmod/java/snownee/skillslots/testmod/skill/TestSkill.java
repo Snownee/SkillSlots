@@ -16,7 +16,7 @@ import snownee.skillslots.skill.Skill;
  * Active test skill: charges up naturally, uses for a moment, then applies an effect and a cooldown.
  */
 public final class TestSkill extends Skill {
-	public static final int CHARGE_DURATION = 200;
+	public static final int CHARGE_DURATION = 20;
 	public static final int USE_DURATION = 20;
 	public static final int COOLDOWN = 100;
 

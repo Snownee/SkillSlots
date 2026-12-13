@@ -339,6 +339,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 			return;
 		}
 		skill.startUsing(owner, slot);
+		playUseSound(skill);
 		if (skill.getUseDuration() == 0) {
 			skill.finishUsing(owner, slot);
 		} else {
@@ -413,6 +414,19 @@ public class SkillSlotsHandler extends SimpleContainer {
 					1,
 					owner.level().getRandom().nextLong()));
 		}
+	}
+
+	/**
+	 * The local player hears it from its own level, while other players hear it from the server, which
+	 * excludes the owner from the broadcast.
+	 */
+	private void playUseSound(Skill skill) {
+		@Nullable Holder<SoundEvent> sound = skill.getUseSound();
+		if (sound == null) {
+			return;
+		}
+		Player player = requireOwner();
+		player.level().playSound(player, player.getX(), player.getY(), player.getZ(), sound, SoundSource.PLAYERS, 1, 1);
 	}
 
 	public int findActivatedPassiveSkill(Predicate<Skill> predicate) {
