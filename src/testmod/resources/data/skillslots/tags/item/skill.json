@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "skillslots_test:test_skill",
+    "skillslots_test:test_passive"
+  ]
+}

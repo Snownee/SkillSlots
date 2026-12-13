@@ -1,0 +1,7 @@
+{
+  "item.skillslots_test.test_skill": "测试技能",
+  "item.skillslots_test.test_passive": "测试被动",
+  "msg.skillslots_test.used": "测试技能已使用",
+  "msg.skillslots_test.toggle_on": "测试被动已开启",
+  "msg.skillslots_test.toggle_off": "测试被动已关闭"
+}

@@ -1,0 +1,7 @@
+{
+  "item.skillslots_test.test_skill": "Test Skill",
+  "item.skillslots_test.test_passive": "Test Passive",
+  "msg.skillslots_test.used": "Test skill used",
+  "msg.skillslots_test.toggle_on": "Test passive enabled",
+  "msg.skillslots_test.toggle_off": "Test passive disabled"
+}

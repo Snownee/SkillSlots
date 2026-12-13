@@ -40,6 +40,13 @@ repositories {
     maven { url "https://api.modrinth.com/maven" }
 }
 
+sourceSets {
+    testmod {
+        // The test mod is compiled against the main mod and everything it compiles against.
+        compileClasspath += main.compileClasspath
+    }
+}
+
 dependencies {
     // To change the versions see the gradle.properties file
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -62,6 +69,15 @@ dependencies {
     annotationProcessor "com.google.guava:guava:31.1-jre"
     annotationProcessor "com.google.code.gson:gson:2.10.1"
     annotationProcessor "org.yaml:snakeyaml:2.2"
+
+    // Development-only test mod. It is only put on the runtime classpath of the dev runs;
+    // jar, remapJar and publishing never look at the testmod source set.
+    testmodImplementation sourceSets.main.output
+    runtimeOnly sourceSets.testmod.output
+}
+
+tasks.matching { it.name == "runClient" || it.name == "runServer" }.configureEach {
+    dependsOn "testmodClasses"
 }
 
 loom {
