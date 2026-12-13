@@ -10,8 +10,5 @@
   "injectors": {
     "defaultRequire": 1
   },
-  "minVersion": "0.8",
-  "client": [
-    "fabric.GuiMixin"
-  ]
+  "minVersion": "0.8"
 }

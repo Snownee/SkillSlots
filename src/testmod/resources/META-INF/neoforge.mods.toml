@@ -1,0 +1,17 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "ARR"
+
+[[mods]]
+modId = "skillslots_test"
+version = "1.0.0"
+displayName = "Skill Slots Test Mod"
+authors = "Snownee"
+description = "Development-only test content for Skill Slots"
+
+[[dependencies.skillslots_test]]
+modId = "skillslots"
+type = "required"
+versionRange = "[21,)"
+ordering = "NONE"
+side = "BOTH"

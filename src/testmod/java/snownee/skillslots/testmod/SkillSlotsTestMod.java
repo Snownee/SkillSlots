@@ -1,36 +1,51 @@
 package snownee.skillslots.testmod;
 
-import net.fabricmc.api.ModInitializer;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import snownee.kiwi.loader.Platform;
 import snownee.skillslots.SkillSlots;
+import snownee.skillslots.testmod.client.SkillSlotsTestModClient;
 import snownee.skillslots.testmod.skill.TestSkill;
 import snownee.skillslots.testmod.skill.ToggleTestSkill;
 
-public final class SkillSlotsTestMod implements ModInitializer {
+@Mod(SkillSlotsTestMod.ID)
+public final class SkillSlotsTestMod {
 	public static final String ID = "skillslots_test";
-	public static final Item TEST_SKILL = new Item(new Item.Properties());
-	public static final Item TEST_PASSIVE = new Item(new Item.Properties());
+	// Items can only be created once the registries are unfrozen, so they are filled in by the register event
+	public static Item testSkill;
+	public static Item testPassive;
+
+	public SkillSlotsTestMod(IEventBus modEventBus) {
+		modEventBus.addListener(SkillSlotsTestMod::registerItems);
+		if (Platform.isPhysicalClient()) {
+			SkillSlotsTestModClient.init(modEventBus);
+		}
+		// Inserted at the head of the factory list, so it wins over the SimpleSkill fallback.
+		SkillSlots.registerSkillFactory(stack -> {
+			if (stack.is(testSkill)) {
+				return new TestSkill(stack);
+			}
+			if (stack.is(testPassive)) {
+				return new ToggleTestSkill(stack);
+			}
+			return null;
+		});
+	}
 
 	public static ResourceLocation id(String path) {
 		return ResourceLocation.fromNamespaceAndPath(ID, path);
 	}
 
-	@Override
-	public void onInitialize() {
-		Registry.register(BuiltInRegistries.ITEM, id("test_skill"), TEST_SKILL);
-		Registry.register(BuiltInRegistries.ITEM, id("test_passive"), TEST_PASSIVE);
-		// Inserted at the head of the factory list, so it wins over the SimpleSkill fallback.
-		SkillSlots.registerSkillFactory(stack -> {
-			if (stack.is(TEST_SKILL)) {
-				return new TestSkill(stack);
-			}
-			if (stack.is(TEST_PASSIVE)) {
-				return new ToggleTestSkill(stack);
-			}
-			return null;
+	private static void registerItems(RegisterEvent event) {
+		event.register(Registries.ITEM, helper -> {
+			testSkill = new Item(new Item.Properties());
+			testPassive = new Item(new Item.Properties());
+			helper.register(id("test_skill"), testSkill);
+			helper.register(id("test_passive"), testPassive);
 		});
 	}
 }
