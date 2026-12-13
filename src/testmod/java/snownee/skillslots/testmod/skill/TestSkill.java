@@ -35,14 +35,7 @@ public final class TestSkill extends Skill {
 	}
 
 	@Override
-	public boolean canUse(Player player) {
-		return !player.getCooldowns().isOnCooldown(item.getItem()) && super.canUse(player);
-	}
-
-	@Override
 	public void finishUsing(Player player, int slot) {
-		// Both sides apply the cooldown locally, which keeps canUse consistent without any sync packet.
-		player.getCooldowns().addCooldown(item.getItem(), COOLDOWN);
 		if (player.level().isClientSide) {
 			return;
 		}

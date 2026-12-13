@@ -45,9 +45,10 @@ public class UseScreen extends Screen {
 	private boolean closing;
 	private float openTick;
 	private int clickIndex = -1;
-	private int useIndex = -1;
-	private float useTicks;
-	private float useTicksTotal;
+	/**
+	 * Whether this screen started the use that is being followed, so it closes again once the use ends.
+	 */
+	private boolean followUse;
 
 	public UseScreen() {
 		super(TITLE);
@@ -79,12 +80,8 @@ public class UseScreen extends Screen {
 			yCenter += 20;
 		}
 
-		if (!closing && useIndex != -1) {
-			useTicks += pTicks;
-			if (useTicks >= useTicksTotal) {
-				useTicks = useTicksTotal;
-				onClose();
-			}
+		if (!closing && followUse && handler.useIndex == -1) {
+			onClose();
 		}
 
 		int oClickIndex = clickIndex;
@@ -92,10 +89,11 @@ public class UseScreen extends Screen {
 		float offset = SkillDial.radius(openTick, 1F);
 		int hovered = -1;
 		if (!closing && openTick == 1) {
-			if (useIndex == -1) {
+			int usingIndex = handler.useIndex;
+			if (usingIndex == -1) {
 				hovered = SkillDial.hoverIndex(mouseX, mouseY, xCenter, yCenter, offset, 1F, count, handler.getContainerSize());
-			} else if (useIndex < handler.getContainerSize() && SkillDial.isHovered(useIndex, mouseX, mouseY, xCenter, yCenter, offset, 1F, count)) {
-				hovered = useIndex;
+			} else if (usingIndex < handler.getContainerSize() && SkillDial.isHovered(usingIndex, mouseX, mouseY, xCenter, yCenter, offset, 1F, count)) {
+				hovered = usingIndex;
 			}
 		}
 		clickIndex = hovered;
@@ -104,7 +102,7 @@ public class UseScreen extends Screen {
 		}
 		dial.tick(pTicks, hovered);
 		for (int i = 0; i < count; i++) {
-			drawButton(graphics, xCenter, yCenter, offset, count, i, hovered == i, pTicks);
+			drawButton(graphics, xCenter, yCenter, offset, count, i, hovered == i);
 		}
 		if (clickIndex < 0) {
 			int range = count == 1 ? 60 : 120;
@@ -127,18 +125,21 @@ public class UseScreen extends Screen {
 	}
 
 	@SuppressWarnings("null")
-	private void drawButton(GuiGraphics graphics, float dialX, float dialY, float offset, int count, int index, boolean hover, float pTicks) {
+	private void drawButton(GuiGraphics graphics, float dialX, float dialY, float offset, int count, int index, boolean hover) {
 		Skill skill = handler.skills.get(index);
 		float xCenter = SkillDial.centerX(index, count, dialX, offset);
 		float yCenter = SkillDial.centerY(index, count, dialY, offset);
-		boolean emphasize = handler.toggles.get(index) || useIndex == index;
+		boolean using = handler.useIndex == index;
+		boolean emphasize = handler.toggles.get(index) || using;
 
 		float hd = dial.renderBody(graphics, index, xCenter, yCenter, 1F, openTick, hover, emphasize, .1F, skill.color);
 
-		if (useIndex == index) {
+		if (using) {
 			PoseStack matrix = graphics.pose();
 			BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-			float h = hd * 2 * useTicks / useTicksTotal - hd;
+			int duration = skill.getUseDuration();
+			float progress = duration <= 0 ? 1 : Math.min(1, (handler.useTick + partialTick()) / duration);
+			float h = hd * (2 * progress - 1);
 			float ia = openTick * .2f;
 			buffer.addVertex(matrix.last().pose(), xCenter - hd + Math.abs(h), yCenter - h, 0.0F).setColor(1, 1, 1, ia);
 			if (h > 0) {
@@ -176,7 +177,7 @@ public class UseScreen extends Screen {
 			clientHandler = SkillSlotsClient.getClientHandler(skill);
 		}
 		if (clientHandler != null) {
-			float progress = clientHandler.getDisplayChargeProgress(skill, player, pTicks);
+			float progress = clientHandler.getDisplayChargeProgress(skill, player, partialTick());
 			if (progress != 1) {
 				float percent = 100 * progress;
 				name = Component.literal((int) percent + "%");
@@ -231,6 +232,14 @@ public class UseScreen extends Screen {
 		}
 	}
 
+	/**
+	 * Screens are rendered with the real time delta instead of the partial tick, which is needed to smooth
+	 * out the values that only change once per tick.
+	 */
+	private static float partialTick() {
+		return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+	}
+
 	@Override
 	public boolean mouseClicked(double p_mouseClicked_1_, double p_mouseClicked_3_, int p_mouseClicked_5_) {
 		if (SkillSlotsCommonConfig.interruptedOnInput && !closing && handler.useIndex != -1) {
@@ -268,7 +277,7 @@ public class UseScreen extends Screen {
 			SkillSlotsClient.requestAbort();
 			return true;
 		}
-		if (useIndex != -1) {
+		if (followUse) {
 			return false;
 		}
 		for (int i = 0; i < handler.getContainerSize(); i++) {
@@ -300,13 +309,12 @@ public class UseScreen extends Screen {
 		clickIndex = i;
 		dial.setScale(i, 1);
 		handler.startUsing(clickIndex);
+		followUse = handler.useIndex != -1;
 		// Without input interruption the dial would keep the player from moving for the whole use, so it
 		// closes right away and the skill finishes in the world
-		if (handler.useIndex == -1 || !SkillSlotsCommonConfig.interruptedOnInput) {
+		if (!followUse || !SkillSlotsCommonConfig.interruptedOnInput) {
 			onClose();
 		}
-		useTicksTotal = handler.skills.get(i).getUseDuration();
-		useIndex = i;
 	}
 
 	@Override
