@@ -36,8 +36,9 @@ in-game config screen.
 - Skills that can be toggled (passive skills) are switched on and off instead of being used.
 - Custom skills that define a charge duration fill up over time, and faster when the player damages mobs. The dial shows
   the charge progress, or the item cooldown for the default item skill.
-- Using a skill that has a use duration takes a moment. Starting to walk, jump or press the left/right mouse button
-  during that moment interrupts the skill; while the dial is open, moving or clicking interrupts it instead.
+- Using a skill that has a use duration takes a moment. With `interruptedOnInput` enabled, starting to walk, jump or
+  press the left/right mouse button during that moment interrupts the skill, and so do moving or clicking while the
+  dial is open. While it is disabled, the dial closes as soon as such a skill is used.
 
 ## Commands
 
@@ -60,6 +61,7 @@ modules:
 naturallyCharging: true
 damageAcceleration: 1.0
 interruptedOnHurt: false
+interruptedOnInput: false
 playChargeCompleteSound: true
 playerCustomizable: true
 slots:
@@ -73,6 +75,7 @@ slots:
 | `naturallyCharging` | Skill charges refill over time. Disable to only refill them by damaging mobs. |
 | `damageAcceleration` | How much damaging mobs speeds up refilling (`0`-`10`). |
 | `interruptedOnHurt` | Cancel an in-progress skill use when the player takes damage. |
+| `interruptedOnInput` | Cancel an in-progress skill use when the player walks, jumps or clicks. When disabled, the dial closes right after a skill with a use duration is used. |
 | `playChargeCompleteSound` | Play a sound when a skill finishes charging. |
 | `playerCustomizable` | Allow players to change their skill slots on their own. |
 | `slots.maxSlots` | Maximum number of skill slots a player can unlock (`1`-`4`). Requires a level restart. |

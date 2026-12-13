@@ -1,6 +1,5 @@
 package snownee.skillslots.mixin;
 
-import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,7 +19,7 @@ public class PlayerMixin implements SkillSlotsPlayer {
 	private final SkillSlotsHandler skillslots$handler = new SkillSlotsHandler((Player) (Object) this);
 
 	@Override
-	public @Nullable SkillSlotsHandler skillslots$getHandler() {
+	public SkillSlotsHandler skillslots$getHandler() {
 		return skillslots$handler;
 	}
 

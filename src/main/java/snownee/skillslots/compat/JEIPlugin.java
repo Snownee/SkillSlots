@@ -2,9 +2,6 @@ package snownee.skillslots.compat;
 
 import java.util.List;
 
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.helpers.IColorHelper;
@@ -36,7 +33,7 @@ public class JEIPlugin implements IModPlugin {
 	}
 
 	@Override
-	public @NotNull ResourceLocation getPluginUid() {
+	public ResourceLocation getPluginUid() {
 		return UID;
 	}
 
@@ -44,7 +41,7 @@ public class JEIPlugin implements IModPlugin {
 	public void registerItemSubtypes(ISubtypeRegistration registration) {
 		registration.registerSubtypeInterpreter(SkillSlotsModule.UNLOCK_SLOT.get(), new ISubtypeInterpreter<ItemStack>() {
 			@Override
-			public @Nullable Object getSubtypeData(ItemStack stack, UidContext context) {
+			public Object getSubtypeData(ItemStack stack, UidContext context) {
 				return StackData.rootTag(stack).toString();
 			}
 

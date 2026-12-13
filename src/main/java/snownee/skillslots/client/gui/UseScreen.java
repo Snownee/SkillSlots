@@ -19,6 +19,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.util.Mth;
 import snownee.skillslots.SkillSlotsCommonConfig;
 import snownee.skillslots.SkillSlotsHandler;
@@ -169,12 +170,13 @@ public class UseScreen extends Screen {
 			name = names[index];
 		}
 		Objects.requireNonNull(minecraft);
+		Player player = Objects.requireNonNull(minecraft.player);
 		SkillClientHandler<Skill> clientHandler = null;
 		if (!skill.isEmpty()) {
 			clientHandler = SkillSlotsClient.getClientHandler(skill);
 		}
 		if (clientHandler != null) {
-			float progress = clientHandler.getDisplayChargeProgress(skill, minecraft.player, pTicks);
+			float progress = clientHandler.getDisplayChargeProgress(skill, player, pTicks);
 			if (progress != 1) {
 				float percent = 100 * progress;
 				name = Component.literal((int) percent + "%");
@@ -202,14 +204,12 @@ public class UseScreen extends Screen {
 			matrix.scale(nameScale, nameScale, nameScale);
 			graphics.drawCenteredString(font, name, 0, 0, textColor);
 		} else {
-			if (clientHandler != null) {
-				MutableInt textYOffset = new MutableInt(0);
-				clientHandler.renderGUI(skill, graphics, xCenter, yCenter, dial.getScale(index), openTick, textColor, textYOffset);
-				if (textYOffset.getValue() != Integer.MIN_VALUE) {
-					matrix.translate(xCenter, yCenter + 10 + textYOffset.getValue(), 300);
-					matrix.scale(0.75f, 0.75f, 0.75f);
-					graphics.drawCenteredString(font, name, 0, 0, textColor);
-				}
+			MutableInt textYOffset = new MutableInt(0);
+			clientHandler.renderGUI(skill, graphics, xCenter, yCenter, dial.getScale(index), openTick, textColor, textYOffset);
+			if (textYOffset.getValue() != Integer.MIN_VALUE) {
+				matrix.translate(xCenter, yCenter + 10 + textYOffset.getValue(), 300);
+				matrix.scale(0.75f, 0.75f, 0.75f);
+				graphics.drawCenteredString(font, name, 0, 0, textColor);
 			}
 		}
 		matrix.popPose();
@@ -233,10 +233,10 @@ public class UseScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(double p_mouseClicked_1_, double p_mouseClicked_3_, int p_mouseClicked_5_) {
-		if (!closing && handler.useIndex != -1) {
+		if (SkillSlotsCommonConfig.interruptedOnInput && !closing && handler.useIndex != -1) {
 			// Any click cancels the use, except on the skill being used so a double click does not cancel it
 			if (clickIndex != handler.useIndex) {
-				abortUsing();
+				SkillSlotsClient.requestAbort();
 			}
 			return true;
 		}
@@ -264,8 +264,8 @@ public class UseScreen extends Screen {
 			return false;
 		}
 		InputConstants.Key pressedKey = InputConstants.getKey(key, scanCode);
-		if (handler.useIndex != -1 && isMovementKey(pressedKey)) {
-			abortUsing();
+		if (SkillSlotsCommonConfig.interruptedOnInput && handler.useIndex != -1 && isMovementKey(pressedKey)) {
+			SkillSlotsClient.requestAbort();
 			return true;
 		}
 		if (useIndex != -1) {
@@ -293,16 +293,6 @@ public class UseScreen extends Screen {
 				|| ClientProxy.getBoundKeyOf(minecraft.options.keyJump).equals(pressedKey);
 	}
 
-	/**
-	 * The screen keeps the player from moving, so the use can only be cancelled here by another click or
-	 * movement key, mirroring the input cancellation in the world.
-	 */
-	private void abortUsing() {
-		SkillSlotsClient.abortUsing();
-		useIndex = -1;
-		onClose();
-	}
-
 	private void startUse(int i) {
 		if (!handler.canUseSlot(i)) {
 			return;
@@ -310,7 +300,9 @@ public class UseScreen extends Screen {
 		clickIndex = i;
 		dial.setScale(i, 1);
 		handler.startUsing(clickIndex);
-		if (handler.useIndex == -1) {
+		// Without input interruption the dial would keep the player from moving for the whole use, so it
+		// closes right away and the skill finishes in the world
+		if (handler.useIndex == -1 || !SkillSlotsCommonConfig.interruptedOnInput) {
 			onClose();
 		}
 		useTicksTotal = handler.skills.get(i).getUseDuration();

@@ -48,31 +48,23 @@ public class SimpleSkill extends Skill {
 
 		Vec3 start = player.getEyePosition(1);
 		Vec3 end = start.add(player.getLookAngle().scale(CommonProxy.getReachDistance(player)));
-		HitResult hit = level.clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
-		if (hit.getType() != HitResult.Type.MISS) {
-			end = hit.getLocation();
+		BlockHitResult blockHit = level.clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+		if (blockHit.getType() != HitResult.Type.MISS) {
+			end = blockHit.getLocation();
 		}
 		EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(level, player, start, end, player.getBoundingBox().expandTowards(end).inflate(1), entity -> entity != player);
-		if (entityHit != null) {
-			hit = entityHit;
-		}
 
 		InteractionResult result = InteractionResult.PASS;
-		switch (hit.getType()) {
-			case BLOCK -> {
-				if (level.isClientSide) {
-					UseOnContext ctx = new UseOnContext(player, InteractionHand.MAIN_HAND, (BlockHitResult) hit);
-					result = copy.useOn(ctx);
-				} else {
-					result = serverPlayer.gameMode.useItemOn(serverPlayer, level, copy, InteractionHand.MAIN_HAND, (BlockHitResult) hit);
-				}
+		if (entityHit != null) {
+			if (!level.isClientSide) {
+				result = player.interactOn(entityHit.getEntity(), InteractionHand.MAIN_HAND);
 			}
-			case ENTITY -> {
-				if (!level.isClientSide) {
-					result = player.interactOn(entityHit.getEntity(), InteractionHand.MAIN_HAND);
-				}
-			}
-			case MISS -> {
+		} else if (blockHit.getType() == HitResult.Type.BLOCK) {
+			if (level.isClientSide) {
+				UseOnContext ctx = new UseOnContext(player, InteractionHand.MAIN_HAND, blockHit);
+				result = copy.useOn(ctx);
+			} else {
+				result = serverPlayer.gameMode.useItemOn(serverPlayer, level, copy, InteractionHand.MAIN_HAND, blockHit);
 			}
 		}
 

@@ -1,5 +1,7 @@
 package snownee.skillslots.client.gui;
 
+import java.util.Objects;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 
 import net.minecraft.client.gui.GuiGraphics;
@@ -8,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import snownee.skillslots.SkillSlots;
 import snownee.skillslots.SkillSlotsCommonConfig;
 import snownee.skillslots.SkillSlotsHandler;
 import snownee.skillslots.menu.PlaceLayout;
@@ -15,12 +18,8 @@ import snownee.skillslots.menu.PlaceMenu;
 import snownee.skillslots.skill.Skill;
 
 public class PlaceScreen extends AbstractContainerScreen<PlaceMenu> {
-	private static final ResourceLocation BACKGROUND = ResourceLocation.fromNamespaceAndPath(
-			"skillslots",
-			"textures/gui/place_inventory.png");
-	private static final ResourceLocation SLOT = ResourceLocation.fromNamespaceAndPath(
-			"skillslots",
-			"textures/gui/place_slot.png");
+	private static final ResourceLocation BACKGROUND = SkillSlots.id("textures/gui/place_inventory.png");
+	private static final ResourceLocation SLOT = SkillSlots.id("textures/gui/place_slot.png");
 	/**
 	 * Brightness of a diamond border while its slot is not hovered.
 	 */
@@ -38,6 +37,8 @@ public class PlaceScreen extends AbstractContainerScreen<PlaceMenu> {
 	@Override
 	protected void init() {
 		super.init();
+		Objects.requireNonNull(minecraft);
+		Objects.requireNonNull(minecraft.player);
 		handler = SkillSlotsHandler.of(minecraft.player);
 	}
 

@@ -1,6 +1,7 @@
 package snownee.skillslots;
 
 import java.util.BitSet;
+import java.util.Objects;
 import java.util.function.Predicate;
 
 import org.jetbrains.annotations.Nullable;
@@ -78,6 +79,13 @@ public class SkillSlotsHandler extends SimpleContainer {
 		dirty = true;
 	}
 
+	/**
+	 * The owner is cleared when the player entity is removed, so any use of the skills must happen while it is bound.
+	 */
+	private Player requireOwner() {
+		return Objects.requireNonNull(owner);
+	}
+
 	@Override
 	public void setChanged() {
 		super.setChanged();
@@ -139,7 +147,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 	public void updateCharge() {
 		for (int i = 0; i < slots; i++) {
 			Skill skill = skills.get(i);
-			int chargeDuration = skill.getChargeDuration(owner);
+			int chargeDuration = skill.getChargeDuration(requireOwner());
 			if (chargeDuration == 0) {
 				continue;
 			}
@@ -189,7 +197,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 		tag.putInt("UnlockedSlots", slots - SkillSlotsCommonConfig.beginnerSlots);
 		for (int i = 0; i < MAX_SLOTS; i++) {
 			Skill skill = skills.get(i);
-			if (skill.getChargeDuration(owner) > 0) {
+			if (skill.getChargeDuration(requireOwner()) > 0) {
 				tag.putFloat("Progress" + i, skill.progress);
 			}
 		}
@@ -213,7 +221,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 		setChanged();
 		for (int i = 0; i < MAX_SLOTS; i++) {
 			Skill skill = skills.get(i);
-			if (skill.getChargeDuration(owner) > 0) {
+			if (skill.getChargeDuration(requireOwner()) > 0) {
 				skill.progress = data.getFloat("Progress" + i);
 			}
 		}
@@ -347,7 +355,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 			return;
 		}
 		Skill skill = skills.get(useIndex);
-		skill.abortUsing(owner, useIndex);
+		skill.abortUsing(requireOwner(), useIndex);
 		useIndex = -1;
 		useTick = 0;
 	}
@@ -377,7 +385,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 
 	public void setAll(boolean fill) {
 		for (Skill skill : skills) {
-			int duration = skill.getChargeDuration(owner);
+			int duration = skill.getChargeDuration(requireOwner());
 			if (duration == 0) {
 				continue;
 			}

@@ -1,7 +1,5 @@
 package snownee.skillslots.testmod.skill;
 
-import org.jetbrains.annotations.Nullable;
-
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -54,7 +52,7 @@ public final class TestSkill extends Skill {
 	}
 
 	@Override
-	public @Nullable Holder<SoundEvent> getChargeCompleteSound() {
+	public Holder<SoundEvent> getChargeCompleteSound() {
 		return BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.AMETHYST_BLOCK_CHIME);
 	}
 }

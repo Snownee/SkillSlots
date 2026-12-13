@@ -12,6 +12,7 @@ public final class SkillSlotsCommonConfig {
 	@Range(min = 0, max = 10)
 	public static double damageAcceleration = 1;
 	public static boolean interruptedOnHurt;
+	public static boolean interruptedOnInput;
 	public static boolean playChargeCompleteSound = true;
 	public static boolean playerCustomizable = true;
 
