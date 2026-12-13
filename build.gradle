@@ -110,6 +110,13 @@ tasks.withType(JavaCompile).configureEach {
     it.options.release = 21
 }
 
+compileJava {
+    // The slot unlock recipe is gated with Kiwi's kiwi:is_loaded condition, which only exists when
+    // Kiwi's data module is enabled. Kiwi only enables it on its own in a development environment,
+    // so the generated skillslots.kiwi.yaml has to request it for production builds
+    options.compilerArgs.add("-Akiwi.useDataModule")
+}
+
 java {
     // Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
     // if it is present.
