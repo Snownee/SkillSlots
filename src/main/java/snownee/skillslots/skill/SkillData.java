@@ -13,7 +13,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.ItemStack;
 import snownee.skillslots.SkillSlots;
@@ -28,13 +28,13 @@ public record SkillData(
 		float iconScale,
 		OptionalInt alternativeAmount,
 		boolean canBeToggled,
-		Optional<ResourceLocation> chargeCompleteSound) {
+		Optional<Identifier> chargeCompleteSound) {
 
 	/**
 	 * The sound played when a skill finishes charging. Store an empty string in the component to mute it.
 	 */
-	public static final ResourceLocation DEFAULT_CHARGE_COMPLETE_SOUND =
-			ResourceLocation.fromNamespaceAndPath(SkillSlots.ID, "potion_charge_complete");
+	public static final Identifier DEFAULT_CHARGE_COMPLETE_SOUND =
+			Identifier.fromNamespaceAndPath(SkillSlots.ID, "potion_charge_complete");
 	public static final SkillData DEFAULT = new SkillData(
 			OptionalInt.empty(),
 			1,
@@ -45,9 +45,9 @@ public record SkillData(
 			ByteBufCodecs.optional(ByteBufCodecs.VAR_INT).map(
 					value -> value.map(OptionalInt::of).orElseGet(OptionalInt::empty),
 					value -> value.isPresent() ? Optional.of(value.getAsInt()) : Optional.empty());
-	private static final Codec<Optional<ResourceLocation>> CHARGE_COMPLETE_SOUND_CODEC = Codec.STRING.comapFlatMap(
-			string -> string.isEmpty() ? DataResult.success(Optional.empty()) : ResourceLocation.read(string).map(Optional::of),
-			sound -> sound.map(ResourceLocation::toString).orElse(""));
+	private static final Codec<Optional<Identifier>> CHARGE_COMPLETE_SOUND_CODEC = Codec.STRING.comapFlatMap(
+			string -> string.isEmpty() ? DataResult.success(Optional.empty()) : Identifier.read(string).map(Optional::of),
+			sound -> sound.map(Identifier::toString).orElse(""));
 	public static final Codec<SkillData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			optionalInt("use_duration").forGetter(SkillData::useDuration),
 			Codec.FLOAT.optionalFieldOf("icon_scale", 1F).forGetter(SkillData::iconScale),
@@ -61,7 +61,7 @@ public record SkillData(
 			ByteBufCodecs.FLOAT, SkillData::iconScale,
 			OPTIONAL_INT_STREAM_CODEC, SkillData::alternativeAmount,
 			ByteBufCodecs.BOOL, SkillData::canBeToggled,
-			ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), SkillData::chargeCompleteSound,
+			ByteBufCodecs.optional(Identifier.STREAM_CODEC), SkillData::chargeCompleteSound,
 			SkillData::new);
 
 	public static SkillData of(ItemStack stack) {

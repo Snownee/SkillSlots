@@ -4,7 +4,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import snownee.kiwi.network.KPacketSender;
 import snownee.kiwi.network.KiwiPacket;
 import snownee.kiwi.network.PayloadContext;
@@ -19,7 +19,7 @@ import snownee.skillslots.SkillSlotsHandler;
  */
 @KiwiPacket
 public record CStartUsingPacket(byte index, boolean abort) implements CustomPacketPayload {
-	public static final Type<CStartUsingPacket> TYPE = new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(
+	public static final Type<CStartUsingPacket> TYPE = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(
 			SkillSlots.ID,
 			"start_using"));
 

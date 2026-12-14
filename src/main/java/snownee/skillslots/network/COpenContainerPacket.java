@@ -4,7 +4,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import snownee.kiwi.network.KPacketSender;
 import snownee.kiwi.network.KiwiPacket;
@@ -18,7 +18,7 @@ import snownee.skillslots.menu.PlaceMenu;
 
 @KiwiPacket
 public class COpenContainerPacket implements CustomPacketPayload {
-	public static final Type<COpenContainerPacket> TYPE = new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(
+	public static final Type<COpenContainerPacket> TYPE = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(
 			SkillSlots.ID,
 			"open_container"));
 	public static final COpenContainerPacket INSTANCE = new COpenContainerPacket();
@@ -53,7 +53,7 @@ public class COpenContainerPacket implements CustomPacketPayload {
 				SkillSlotsModule.sync(sender);
 				SkillSlotsHandler handler = SkillSlotsHandler.of(sender);
 				if (handler.getContainerSize() == 0) {
-					sender.displayClientMessage(Component.translatable("msg.skillslots.noSlots"), true);
+					sender.sendSystemMessage(Component.translatable("msg.skillslots.noSlots"), true);
 				} else {
 					sender.openMenu(PlaceMenu.ContainerProvider.INSTANCE);
 				}

@@ -2,11 +2,12 @@ package snownee.skillslots;
 
 import com.mojang.brigadier.CommandDispatcher;
 
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.TagKey;
@@ -15,7 +16,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import snownee.kiwi.AbstractModule;
@@ -52,12 +52,14 @@ public class SkillSlotsModule extends AbstractModule {
 					.build(),
 			Registries.DATA_COMPONENT_TYPE);
 	@KiwiModule.Category(Categories.TOOLS_AND_UTILITIES)
-	public static final KiwiGO<UnlockSlotItem> UNLOCK_SLOT = go(UnlockSlotItem::new);
-	public static final KiwiGO<MenuType<PlaceMenu>> PLACE = go(() -> new MenuType<>(PlaceMenu::new, FeatureFlags.VANILLA_SET));
-	public static final KiwiGO<SoundEvent> HOVER_SOUND = go(() -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(SkillSlots.ID, "hover")));
+	public static final KiwiGO<UnlockSlotItem> UNLOCK_SLOT = item(UnlockSlotItem::new);
+	public static final KiwiGO<MenuType<PlaceMenu>> PLACE = go(
+			() -> new ExtendedMenuType<PlaceMenu, Unit>((id, inventory, data) -> new PlaceMenu(id, inventory), StreamCodec.unit(Unit.INSTANCE)),
+			Registries.MENU);
+	public static final KiwiGO<SoundEvent> HOVER_SOUND = go(() -> SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(SkillSlots.ID, "hover")));
 	public static final KiwiGO<SoundEvent> POTION_CHARGE_COMPLETE_SOUND = go(() -> SoundEvent.createVariableRangeEvent(SkillData.DEFAULT_CHARGE_COMPLETE_SOUND));
-	public static final KiwiGO<SoundEvent> USE_SHORT_SOUND = go(() -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(SkillSlots.ID, "use_short")));
-	public static final KiwiGO<SoundEvent> USE_LONG_SOUND = go(() -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(SkillSlots.ID, "use_long")));
+	public static final KiwiGO<SoundEvent> USE_SHORT_SOUND = go(() -> SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(SkillSlots.ID, "use_short")));
+	public static final KiwiGO<SoundEvent> USE_LONG_SOUND = go(() -> SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(SkillSlots.ID, "use_long")));
 
 	public static void sync(ServerPlayer player) {
 		if (CommonProxy.isFakePlayer(player)) {
@@ -71,7 +73,7 @@ public class SkillSlotsModule extends AbstractModule {
 	}
 
 	public static void causeDamage(DamageSource source, LivingEntity target, float amount) {
-		if (target.level().isClientSide) {
+		if (target.level().isClientSide()) {
 			return;
 		}
 		Entity entity = source.getEntity();

@@ -1,0 +1,17 @@
+configs:
+- target: snownee.skillslots.SkillSlotsCommonConfig
+modules:
+- target: snownee.skillslots.SkillSlotsModule
+  data:
+    modId: skillslots
+- target: snownee.skillslots.SlotUnlockRecipeModule
+  data:
+    value: slot_unlock_recipe
+optionals:
+- target: snownee.skillslots.SlotUnlockRecipeModule
+packets:
+- target: snownee.skillslots.network.COpenContainerPacket
+- target: snownee.skillslots.network.CStartUsingPacket
+- target: snownee.skillslots.network.SAbortUsingPacket
+- target: snownee.skillslots.network.SSyncSlotsPacket
+useDataModule: true

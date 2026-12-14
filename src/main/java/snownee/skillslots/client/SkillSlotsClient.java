@@ -2,7 +2,6 @@ package snownee.skillslots.client;
 
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.BiConsumer;
 
 import org.lwjgl.glfw.GLFW;
 
@@ -12,24 +11,22 @@ import com.google.common.collect.Maps;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
-import net.minecraft.client.color.item.ItemColor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.util.FastColor.ARGB32;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ItemLike;
+import snownee.skillslots.SkillSlots;
 import snownee.skillslots.SkillSlotsCommonConfig;
 import snownee.skillslots.SkillSlotsHandler;
-import snownee.skillslots.SkillSlotsModule;
 import snownee.skillslots.client.gui.UseScreen;
-import snownee.skillslots.item.UnlockSlotItem;
 import snownee.skillslots.network.COpenContainerPacket;
 import snownee.skillslots.network.CStartUsingPacket;
 import snownee.skillslots.skill.Skill;
 
 public final class SkillSlotsClient {
 
-	public static final KeyMapping kbOpen = new KeyMapping("keybind.skillslots.open", GLFW.GLFW_KEY_R, "gui.skillslots.keygroup");
+	public static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(SkillSlots.id("main"));
+	public static final KeyMapping kbOpen = new KeyMapping("keybind.skillslots.open", GLFW.GLFW_KEY_R, KEY_CATEGORY);
 	// TODO key bind hint in the UI
 	public static final KeyMapping[] kbUses = new KeyMapping[SkillSlotsHandler.MAX_SLOTS];
 	private static final Map<Class<? extends Skill>, SkillClientHandler<?>> CLIENT_HANDLERS = Maps.newIdentityHashMap();
@@ -40,25 +37,8 @@ public final class SkillSlotsClient {
 
 	static {
 		for (int i = 0; i < kbUses.length; i++) {
-			kbUses[i] = new KeyMapping("keybind.skillslots.use." + (i + 1), GLFW.GLFW_KEY_UNKNOWN, "gui.skillslots.keygroup");
+			kbUses[i] = new KeyMapping("keybind.skillslots.use." + (i + 1), GLFW.GLFW_KEY_UNKNOWN, KEY_CATEGORY);
 		}
-	}
-
-	public static void registerItemColors(BiConsumer<ItemColor, ItemLike> consumer) {
-		consumer.accept((stack, i) -> {
-			if (i == 1) {
-				int tier = UnlockSlotItem.getTier(stack);
-				// 1.21.1 renders item tint colors with their alpha channel, so these must stay opaque
-				return switch (tier) {
-					default -> ARGB32.opaque(0xFF5555);
-					case 1 -> ARGB32.opaque(0xFFFFFF);
-					case 2 -> ARGB32.opaque(0xFFFF55);
-					case 3 -> ARGB32.opaque(0x55FFFF);
-					case 4 -> ARGB32.opaque(0xFF55FF);
-				};
-			}
-			return -1;
-		}, SkillSlotsModule.UNLOCK_SLOT.get());
 	}
 
 	public static void onKeyInput() {
@@ -140,6 +120,10 @@ public final class SkillSlotsClient {
 
 	public static <T extends Skill> void registerClientHandler(Class<T> skill, SkillClientHandler<T> handler) {
 		CLIENT_HANDLERS.put(skill, handler);
+	}
+
+	public static Identifier keyCategoryId() {
+		return KEY_CATEGORY.id();
 	}
 
 }

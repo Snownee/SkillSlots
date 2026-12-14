@@ -23,7 +23,7 @@ public class SkillSlotsCommand {
 		builder
 		.then(Commands
 				.literal("fill")
-				.requires(ctx -> ctx.hasPermission(2))
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.executes(ctx-> setAll(ctx, List.of(ctx.getSource().getPlayerOrException()), true))
 				.then(Commands
 						.argument("target", EntityArgument.players())
@@ -33,7 +33,7 @@ public class SkillSlotsCommand {
 
 		.then(Commands
 				.literal("empty")
-				.requires(ctx -> ctx.hasPermission(2))
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.executes(ctx-> setAll(ctx, List.of(ctx.getSource().getPlayerOrException()), false))
 				.then(Commands
 						.argument("target", EntityArgument.players())
@@ -43,7 +43,7 @@ public class SkillSlotsCommand {
 
 		.then(Commands
 				.literal("level")
-				.requires(ctx -> ctx.hasPermission(2))
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands
 						.literal("add")
 						.then(Commands

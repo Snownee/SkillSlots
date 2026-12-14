@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import snownee.kiwi.network.KPacketSender;
@@ -18,7 +18,7 @@ import snownee.skillslots.util.ClientProxy;
 
 @KiwiPacket
 public class SAbortUsingPacket implements CustomPacketPayload {
-	public static final Type<SAbortUsingPacket> TYPE = new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(
+	public static final Type<SAbortUsingPacket> TYPE = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(
 			SkillSlots.ID,
 			"abort_using"));
 	public static final SAbortUsingPacket INSTANCE = new SAbortUsingPacket();

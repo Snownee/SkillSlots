@@ -18,7 +18,7 @@
   "keybind.skillslots.use.2": "使用技能2",
   "keybind.skillslots.use.3": "使用技能3",
   "keybind.skillslots.use.4": "使用技能4",
-  "gui.skillslots.keygroup": "技能槽",
+  "key.category.skillslots.main": "技能槽",
   "gui.skillslots.use.title": "使用技能",
   "keybind.skillslots.use": "打开技能选择界面"
 }

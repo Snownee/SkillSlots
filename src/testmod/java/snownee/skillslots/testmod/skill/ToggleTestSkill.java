@@ -1,6 +1,7 @@
 package snownee.skillslots.testmod.skill;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
@@ -24,15 +25,17 @@ public final class ToggleTestSkill extends Skill {
 
 	@Override
 	public void onToggled(Player player, SkillSlotsHandler handler, int slot) {
-		if (player.level().isClientSide) {
+		if (player.level().isClientSide()) {
 			return;
 		}
 		boolean active = handler.toggles.get(slot);
 		if (active) {
-			player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, -1, 2, false, false, false));
+			player.addEffect(new MobEffectInstance(MobEffects.SPEED, -1, 2, false, false, false));
 		} else {
-			player.removeEffect(MobEffects.MOVEMENT_SPEED);
+			player.removeEffect(MobEffects.SPEED);
 		}
-		player.displayClientMessage(Component.translatable(active ? "msg.skillslots_test.toggle_on" : "msg.skillslots_test.toggle_off"), true);
+		((ServerPlayer) player).sendSystemMessage(
+				Component.translatable(active ? "msg.skillslots_test.toggle_on" : "msg.skillslots_test.toggle_off"),
+				true);
 	}
 }

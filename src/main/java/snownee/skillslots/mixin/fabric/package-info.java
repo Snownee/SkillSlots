@@ -1,4 +1,4 @@
-@NotNullByDefault
+@NullMarked
 package snownee.skillslots.mixin.fabric;
 
-import snownee.kiwi.util.NotNullByDefault;
+import org.jspecify.annotations.NullMarked;

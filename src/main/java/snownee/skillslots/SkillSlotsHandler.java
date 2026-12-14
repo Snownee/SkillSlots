@@ -1,17 +1,17 @@
 package snownee.skillslots;
 
+import java.nio.ByteBuffer;
 import java.util.BitSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Predicate;
 
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
+
+import com.mojang.serialization.Codec;
 
 import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -21,14 +21,14 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import snownee.kiwi.util.NotNullByDefault;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import snownee.skillslots.client.SkillSlotsClient;
 import snownee.skillslots.duck.SkillSlotsPlayer;
 import snownee.skillslots.network.CStartUsingPacket;
 import snownee.skillslots.skill.SimpleSkill;
 import snownee.skillslots.skill.Skill;
 
-@NotNullByDefault
 public class SkillSlotsHandler extends SimpleContainer {
 
 	public static final int MAX_SLOTS = 4;
@@ -113,7 +113,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 
 	public void updateColor(int slot) {
 		Skill skill = skills.get(slot);
-		if (owner != null && owner.level().isClientSide && !skill.isEmpty()) {
+		if (owner != null && owner.level().isClientSide() && !skill.isEmpty()) {
 			SkillSlotsClient.getClientHandler(skill).pickColor(
 					skill, color -> normalizeBrightness(color, 0.9F));
 		}
@@ -163,72 +163,61 @@ public class SkillSlotsHandler extends SimpleContainer {
 		}
 	}
 
-	@Override
-	public ListTag createTag(HolderLookup.Provider registries) {
-		ListTag listTag = new ListTag();
+	public void serialize(ValueOutput output) {
+		ValueOutput.ValueOutputList items = output.childrenList("Items");
 		for (int i = 0; i < MAX_SLOTS; i++) {
 			ItemStack stack = getItem(i);
-			if (!stack.isEmpty()) {
-				CompoundTag tag = (CompoundTag) stack.save(registries);
-				tag.putByte("Slot", (byte) i);
-				listTag.add(tag);
+			if (stack.isEmpty()) {
+				continue;
 			}
+			ValueOutput child = items.addChild();
+			child.putInt("Slot", i);
+			child.store(ItemStack.MAP_CODEC, stack);
 		}
-		return listTag;
-	}
-
-	@Override
-	public void fromTag(ListTag listTag, HolderLookup.Provider registries) {
-		for (int i = 0; i < MAX_SLOTS; i++) {
-			removeItemNoUpdate(i);
-		}
-		for (int i = 0; i < listTag.size(); i++) {
-			CompoundTag tag = listTag.getCompound(i);
-			int j = tag.getByte("Slot") & 255;
-			if (j < MAX_SLOTS) {
-				setItem(j, ItemStack.parseOptional(registries, tag));
-			}
-		}
-	}
-
-	public CompoundTag serializeNBT(HolderLookup.Provider registries) {
-		CompoundTag tag = new CompoundTag();
-		tag.put("Items", createTag(registries));
-		tag.putInt("UnlockedSlots", slots - SkillSlotsCommonConfig.beginnerSlots);
+		output.putInt("UnlockedSlots", slots - SkillSlotsCommonConfig.beginnerSlots);
 		for (int i = 0; i < MAX_SLOTS; i++) {
 			Skill skill = skills.get(i);
 			if (skill.getChargeDuration(requireOwner()) > 0) {
-				tag.putFloat("Progress" + i, skill.progress);
+				output.putFloat("Progress" + i, skill.progress);
 			}
 		}
 		byte[] bytes = toggles.toByteArray();
 		if (bytes.length > 0) {
-			tag.putByteArray("Toggles", bytes);
+			output.store("Toggles", Codec.BYTE_BUFFER, ByteBuffer.wrap(bytes));
 		}
-		tag.putFloat("Acceleration", acceleration);
-		return tag;
+		output.putFloat("Acceleration", acceleration);
 	}
 
-	public void deserializeNBT(CompoundTag data, HolderLookup.Provider registries) {
-		if (data.contains("Items", Tag.TAG_LIST)) {
-			fromTag(data.getList("Items", Tag.TAG_COMPOUND), registries);
+	public void deserialize(ValueInput input) {
+		for (int i = 0; i < MAX_SLOTS; i++) {
+			removeItemNoUpdate(i);
 		}
-		if (data.contains("UnlockedSlots", Tag.TAG_INT)) {
-			slots = Mth.clamp(SkillSlotsCommonConfig.beginnerSlots + data.getInt("UnlockedSlots"), 0, SkillSlotsCommonConfig.maxSlots);
+		for (ValueInput child : input.childrenListOrEmpty("Items")) {
+			int slot = child.getIntOr("Slot", -1);
+			if (slot < 0 || slot >= MAX_SLOTS) {
+				continue;
+			}
+			setItem(slot, child.read(ItemStack.MAP_CODEC).orElse(ItemStack.EMPTY));
+		}
+		Optional<Integer> unlockedSlots = input.getInt("UnlockedSlots");
+		if (unlockedSlots.isPresent()) {
+			slots = Mth.clamp(SkillSlotsCommonConfig.beginnerSlots + unlockedSlots.get(), 0, SkillSlotsCommonConfig.maxSlots);
 		} else {
-			slots = Math.max(SkillSlotsCommonConfig.beginnerSlots, data.getInt("Slots"));
+			slots = Math.max(SkillSlotsCommonConfig.beginnerSlots, input.getIntOr("Slots", 0));
 		}
 		setChanged();
 		for (int i = 0; i < MAX_SLOTS; i++) {
 			Skill skill = skills.get(i);
 			if (skill.getChargeDuration(requireOwner()) > 0) {
-				skill.progress = data.getFloat("Progress" + i);
+				skill.progress = input.getFloatOr("Progress" + i, 0);
 			}
 		}
-		if (data.contains("Toggles", Tag.TAG_BYTE_ARRAY)) {
-			toggles = BitSet.valueOf(data.getByteArray("Toggles"));
-		}
-		acceleration = data.getFloat("Acceleration");
+		input.read("Toggles", Codec.BYTE_BUFFER).ifPresent(buffer -> {
+			byte[] bytes = new byte[buffer.remaining()];
+			buffer.get(bytes);
+			toggles = BitSet.valueOf(bytes);
+		});
+		acceleration = input.getFloatOr("Acceleration", 0);
 	}
 
 	@Override
@@ -278,7 +267,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 		for (int i = 0; i < MAX_SLOTS; i++) {
 			Skill skill = skills.get(i);
 			if (skill instanceof SimpleSkill simpleSkill && simpleSkill.wasOnCooldown) {
-				simpleSkill.wasOnCooldown = owner.getCooldowns().isOnCooldown(skill.item.getItem());
+				simpleSkill.wasOnCooldown = owner.getCooldowns().isOnCooldown(skill.item);
 				if (!simpleSkill.wasOnCooldown) {
 					playChargeCompleteSound(skill);
 				}
@@ -333,7 +322,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 		if (skill.canBeToggled()) {
 			toggles.flip(slot);
 			skill.onToggled(owner, this, slot);
-			if (owner.level().isClientSide) {
+			if (owner.level().isClientSide()) {
 				CStartUsingPacket.send(slot);
 			}
 			return;
@@ -346,7 +335,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 			// TODO reduce player speed
 			useIndex = slot;
 		}
-		if (owner.level().isClientSide) {
+		if (owner.level().isClientSide()) {
 			CStartUsingPacket.send(slot);
 		}
 	}
@@ -399,7 +388,7 @@ public class SkillSlotsHandler extends SimpleContainer {
 	}
 
 	private void playChargeCompleteSound(Skill skill) {
-		if (owner == null || owner.level().isClientSide || !SkillSlotsCommonConfig.playChargeCompleteSound) {
+		if (owner == null || owner.level().isClientSide() || !SkillSlotsCommonConfig.playChargeCompleteSound) {
 			return;
 		}
 		@Nullable Holder<SoundEvent> sound = skill.getChargeCompleteSound();

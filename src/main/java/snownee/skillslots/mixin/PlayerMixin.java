@@ -6,9 +6,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import snownee.skillslots.duck.SkillSlotsPlayer;
 import snownee.skillslots.SkillSlotsHandler;
 
@@ -29,16 +29,12 @@ public class PlayerMixin implements SkillSlotsPlayer {
 	}
 
 	@Inject(method = "readAdditionalSaveData", at = @At("HEAD"))
-	private void skillslots$readAdditionalSaveData(CompoundTag compound, CallbackInfo info) {
-		if (compound.contains("SkillSlots")) {
-			HolderLookup.Provider registries = ((Player) (Object) this).level().registryAccess();
-			skillslots$handler.deserializeNBT(compound.getCompound("SkillSlots"), registries);
-		}
+	private void skillslots$readAdditionalSaveData(ValueInput input, CallbackInfo info) {
+		input.child("SkillSlots").ifPresent(skillslots$handler::deserialize);
 	}
 
 	@Inject(method = "addAdditionalSaveData", at = @At("HEAD"))
-	private void skillslots$addAdditionalSaveData(CompoundTag compound, CallbackInfo info) {
-		HolderLookup.Provider registries = ((Player) (Object) this).level().registryAccess();
-		compound.put("SkillSlots", skillslots$handler.serializeNBT(registries));
+	private void skillslots$addAdditionalSaveData(ValueOutput output, CallbackInfo info) {
+		skillslots$handler.serialize(output.child("SkillSlots"));
 	}
 }

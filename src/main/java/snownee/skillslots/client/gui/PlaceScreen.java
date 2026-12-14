@@ -2,12 +2,11 @@ package snownee.skillslots.client.gui;
 
 import java.util.Objects;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import snownee.skillslots.SkillSlots;
@@ -18,8 +17,8 @@ import snownee.skillslots.menu.PlaceMenu;
 import snownee.skillslots.skill.Skill;
 
 public class PlaceScreen extends AbstractContainerScreen<PlaceMenu> {
-	private static final ResourceLocation BACKGROUND = SkillSlots.id("textures/gui/place_inventory.png");
-	private static final ResourceLocation SLOT = SkillSlots.id("textures/gui/place_slot.png");
+	private static final Identifier BACKGROUND = SkillSlots.id("textures/gui/place_inventory.png");
+	private static final Identifier SLOT = SkillSlots.id("textures/gui/place_slot.png");
 	/**
 	 * Brightness of a diamond border while its slot is not hovered.
 	 */
@@ -29,9 +28,7 @@ public class PlaceScreen extends AbstractContainerScreen<PlaceMenu> {
 	private SkillSlotsHandler handler;
 
 	public PlaceScreen(PlaceMenu menu, Inventory inventory, Component title) {
-		super(menu, inventory, title);
-		this.imageWidth = PlaceLayout.IMAGE_WIDTH;
-		this.imageHeight = PlaceLayout.IMAGE_HEIGHT;
+		super(menu, inventory, title, PlaceLayout.IMAGE_WIDTH, PlaceLayout.IMAGE_HEIGHT);
 	}
 
 	@Override
@@ -42,19 +39,15 @@ public class PlaceScreen extends AbstractContainerScreen<PlaceMenu> {
 		handler = SkillSlotsHandler.of(minecraft.player);
 	}
 
-	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float pTicks) {
-		super.render(graphics, mouseX, mouseY, pTicks);
-		renderTooltip(graphics, mouseX, mouseY);
-	}
-
 	/**
 	 * Draws the background layer of this container (behind the items).
 	 */
 	@Override
-	protected void renderBg(GuiGraphics graphics, float pTicks, int mouseX, int mouseY) {
-		int left = (width - imageWidth) / 2;
-		int top = (height - imageHeight) / 2;
+	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float pTicks) {
+		super.extractBackground(graphics, mouseX, mouseY, pTicks);
+
+		int left = leftPos;
+		int top = topPos;
 		blit(graphics, BACKGROUND, left, top + PlaceLayout.DIAL_AREA_HEIGHT, PlaceLayout.IMAGE_WIDTH, PlaceLayout.INVENTORY_HEIGHT);
 
 		int hovered = hoveredSlotIndex(mouseX, mouseY);
@@ -81,21 +74,20 @@ public class PlaceScreen extends AbstractContainerScreen<PlaceMenu> {
 			}
 			dial.renderShadow(graphics, x, y, halfSize, scale, 1F, hover);
 		}
-		RenderSystem.disableBlend();
 	}
 
 	/**
 	 * The textures are not 256x256 atlases, so their size has to be passed explicitly.
 	 */
-	private static void blit(GuiGraphics graphics, ResourceLocation texture, int x, int y, int width, int height) {
-		graphics.blit(texture, x, y, width, height, 0, 0, width, height, width, height);
+	private static void blit(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int width, int height) {
+		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, width, height, width, height);
 	}
 
 	/**
 	 * The dial replaces the title and the inventory label, so this screen draws no text of its own.
 	 */
 	@Override
-	protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+	protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 	}
 
 	private int hoveredSlotIndex(int mouseX, int mouseY) {

@@ -6,11 +6,8 @@
     }
   ],
   "type": "minecraft:stonecutting",
-  "ingredient": {
-    "item": "minecraft:echo_shard"
-  },
+  "ingredient": "minecraft:echo_shard",
   "result": {
-    "count": 1,
     "id": "skillslots:unlock_slot"
   }
 }

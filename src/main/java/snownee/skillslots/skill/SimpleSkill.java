@@ -2,7 +2,7 @@ package snownee.skillslots.skill;
 
 import java.util.OptionalInt;
 
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,12 +36,12 @@ public class SimpleSkill extends Skill {
 	@Override
 	public void finishUsing(Player player, int slot) {
 		Level level = player.level();
-		ServerPlayer serverPlayer = level.isClientSide ? null : (ServerPlayer) player;
+		ServerPlayer serverPlayer = level.isClientSide() ? null : (ServerPlayer) player;
 		ItemStack prev = player.getMainHandItem();
 		ItemStack copy = this.item.copy();
 		SkillUsage.setUsing(copy, true);
 		Inventory inventory = player.getInventory();
-		inventory.items.set(inventory.selected, copy); // avoid emit game event
+		inventory.setSelectedItem(copy); // avoid emit game event
 		player.setItemInHand(InteractionHand.MAIN_HAND, copy);
 
 		Vec3 start = player.getEyePosition(1);
@@ -50,15 +50,20 @@ public class SimpleSkill extends Skill {
 		if (blockHit.getType() != HitResult.Type.MISS) {
 			end = blockHit.getLocation();
 		}
-		EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(level, player, start, end, player.getBoundingBox().expandTowards(end).inflate(1), entity -> entity != player);
+		EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(level, player, start, end, player.getBoundingBox().expandTowards(end).inflate(1), entity -> entity != player, 0F);
 
 		InteractionResult result = InteractionResult.PASS;
 		if (entityHit != null) {
-			if (!level.isClientSide) {
-				result = player.interactOn(entityHit.getEntity(), InteractionHand.MAIN_HAND);
+			if (!level.isClientSide()) {
+				// Vanilla sends the hit position relative to the entity's position
+				Vec3 relativeHit = entityHit.getLocation().subtract(
+						entityHit.getEntity().getX(),
+						entityHit.getEntity().getY(),
+						entityHit.getEntity().getZ());
+				result = player.interactOn(entityHit.getEntity(), InteractionHand.MAIN_HAND, relativeHit);
 			}
 		} else if (blockHit.getType() == HitResult.Type.BLOCK) {
-			if (level.isClientSide) {
+			if (level.isClientSide()) {
 				UseOnContext ctx = new UseOnContext(player, InteractionHand.MAIN_HAND, blockHit);
 				result = copy.useOn(ctx);
 			} else {
@@ -67,7 +72,7 @@ public class SimpleSkill extends Skill {
 		}
 
 		if (result == InteractionResult.PASS && !copy.isEmpty()) {
-			if (level.isClientSide) {
+			if (level.isClientSide()) {
 				copy.use(level, player, InteractionHand.MAIN_HAND);
 			} else {
 				serverPlayer.gameMode.useItem(serverPlayer, level, copy, InteractionHand.MAIN_HAND);
@@ -88,9 +93,9 @@ public class SimpleSkill extends Skill {
 				player.addItem(now);
 			}
 		}
-		inventory.items.set(inventory.selected, prev);
-		if (!level.isClientSide) {
-			wasOnCooldown = player.getCooldowns().isOnCooldown(item.getItem());
+		inventory.setSelectedItem(prev);
+		if (!level.isClientSide()) {
+			wasOnCooldown = player.getCooldowns().isOnCooldown(item);
 		}
 	}
 
@@ -114,7 +119,7 @@ public class SimpleSkill extends Skill {
 
 	@Override
 	public boolean canUse(Player player) {
-		return !player.getCooldowns().isOnCooldown(item.getItem());
+		return !player.getCooldowns().isOnCooldown(item);
 	}
 
 	@Override

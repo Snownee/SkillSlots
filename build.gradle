@@ -1,5 +1,6 @@
 plugins {
-    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+    id 'java'
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
     id 'maven-publish'
     id "me.modmuss50.mod-publish-plugin" version "2.+"
 }
@@ -14,30 +15,18 @@ base {
 
 repositories {
     maven {
-        // Shedaniel's maven (Architectury API)
-        url = "https://maven.architectury.dev"
+        // JEI
+        url = "https://modmaven.dev"
         content {
-            includeGroup "dev.architectury"
+            includeGroup "mezz.jei"
         }
     }
     maven {
-        // saps.dev Maven (KubeJS and Rhino)
-        url = "https://maven.saps.dev/minecraft"
+        url "https://api.modrinth.com/maven"
         content {
-            includeGroup "dev.latvian.mods"
+            includeGroup "maven.modrinth"
         }
     }
-    maven { url "https://maven.parchmentmc.org" }
-    maven { url "https://maven.shedaniel.me/" }
-    maven { url = "https://maven.blamejared.com/" }
-    maven { url "https://maven.terraformersmc.com/releases/" }
-    maven {
-        url "https://cursemaven.com"
-        content {
-            includeGroup "curse.maven"
-        }
-    }
-    maven { url "https://api.modrinth.com/maven" }
 }
 
 sourceSets {
@@ -50,38 +39,27 @@ sourceSets {
 dependencies {
     // To change the versions see the gradle.properties file
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-    // Fabric API. This is technically optional, but you probably want it anyway.
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    // Minecraft 26.1 and newer are shipped unobfuscated, so no mappings are needed
+    // and regular configurations are used instead of the mod* ones.
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    // JEI is optional: only the API is needed at compile time. The Fabric jar bundles the API classes,
-    // so the transitive common-api dependency is excluded to keep the dev runtime free of duplicates.
-    modCompileOnly "mezz.jei:jei-1.21.1-common-api:${project.jei_version}"
-    modRuntimeOnly("mezz.jei:jei-1.21.1-fabric:${project.jei_version}") {
-        exclude group: "mezz.jei", module: "jei-1.21.1-common-api"
-    }
-    modImplementation "maven.modrinth:jade:${project.jade_version}+fabric"
-    modImplementation "maven.modrinth:kiwi:${project.kiwi_version}+fabric"
-    annotationProcessor "maven.modrinth:kiwi:${project.kiwi_version}+fabric"
-    // Kiwi's annotation processor needs Guava, Gson and SnakeYAML, which Gradle 9 no longer leaks onto the processor classpath
-    annotationProcessor "com.google.guava:guava:31.1-jre"
-    annotationProcessor "com.google.code.gson:gson:2.10.1"
-    annotationProcessor "org.yaml:snakeyaml:2.2"
+    // JEI is optional: the mod only compiles against it, and the dev runs get the full mod.
+    compileOnly "mezz.jei:jei-${project.minecraft_version}-fabric:${project.jei_version}"
+    runtimeOnly "mezz.jei:jei-${project.minecraft_version}-fabric:${project.jei_version}"
+
+    implementation "maven.modrinth:kiwi:${project.kiwi_version}"
+    annotationProcessor "maven.modrinth:kiwi:${project.kiwi_version}"
 
     // Development-only test mod. It is only put on the runtime classpath of the dev runs;
-    // jar, remapJar and publishing never look at the testmod source set.
+    // jar and publishing never look at the testmod source set.
     testmodImplementation sourceSets.main.output
     runtimeOnly sourceSets.testmod.output
 }
 
 tasks.matching { it.name == "runClient" || it.name == "runServer" }.configureEach {
     dependsOn "testmodClasses"
-}
-
-loom {
-    //accessWidenerPath = file("src/main/resources/${project.mod_id}.accesswidener")
 }
 
 // Generates the data pack files (recipes, ...) into src/main/generated via `gradlew runDatagen`.
@@ -106,8 +84,8 @@ tasks.withType(JavaCompile).configureEach {
     // If Javadoc is generated, this must be specified in that task too.
     it.options.encoding = "UTF-8"
 
-    // Minecraft 1.20.5 upwards uses Java 21.
-    it.options.release = 21
+    // Minecraft 26.1 upwards uses Java 25.
+    it.options.release = 25
 }
 
 compileJava {
@@ -123,8 +101,8 @@ java {
     // If you remove this line, sources will not be generated.
     // withSourcesJar()
 
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
 
 jar {
@@ -141,8 +119,8 @@ publishing {
     publications {
         mavenJava(MavenPublication) {
             // add all the jars that should be included when publishing to maven
-            artifact(remapJar) {
-                builtBy remapJar
+            artifact(tasks.jar) {
+                builtBy tasks.jar
             }
             // artifact(sourcesJar) {
             //     builtBy remapSourcesJar
@@ -160,7 +138,7 @@ publishing {
 }
 
 publishMods {
-    file = remapJar.archiveFile
+    file = tasks.jar.archiveFile
     changelog = file('CHANGELOG.md').exists() ? file('CHANGELOG.md').text : ''
     type = ['release': STABLE, 'beta': BETA, 'alpha': ALPHA][project.release_type]
     modLoaders.add("fabric")
@@ -174,17 +152,17 @@ publishMods {
         server = true
         accessToken = providers.environmentVariable("CURSE_TOKEN")
         minecraftVersions.add(minecraft_version)
-        minecraftVersions.add("1.21")
+        minecraftVersions.add("26.1")
+        minecraftVersions.add("26.1.1")
         requires("kiwi-fabric")
-        optional("jei")
     }
 
     modrinth {
         projectId = "99ZMIXIw"
         accessToken = providers.environmentVariable("MODRINTH_TOKEN")
         minecraftVersions.add(minecraft_version)
-        minecraftVersions.add("1.21")
+        minecraftVersions.add("26.1")
+        minecraftVersions.add("26.1.1")
         requires("kiwi")
-        optional("jei")
     }
 }

@@ -1,16 +1,6 @@
 package snownee.skillslots.client.gui;
 
-import org.joml.Matrix4f;
-
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import snownee.skillslots.SkillSlotsHandler;
 import snownee.skillslots.menu.DialLayout;
@@ -83,7 +73,7 @@ public final class SkillDial {
 	 * @param borderBrightness brightness of the border when the diamond is neither hovered nor emphasized
 	 * @return the half size of the drawn diamond
 	 */
-	public float renderBody(GuiGraphics graphics, int index, float centerX, float centerY, float scale, float openTick, boolean hover, boolean emphasize, float borderBrightness, int color) {
+	public float renderBody(GuiGraphicsExtractor graphics, int index, float centerX, float centerY, float scale, float openTick, boolean hover, boolean emphasize, float borderBrightness, int color) {
 		float amount = scales[index];
 		float halfSize = (HALF_SIZE + amount * HOVER_HALF_SIZE) * scale;
 		float r, g, b;
@@ -98,16 +88,13 @@ public final class SkillDial {
 			b = .1F;
 		}
 
-		Matrix4f matrix = graphics.pose().last().pose();
-		RenderSystem.enableBlend();
-		RenderSystem.defaultBlendFunc();
-		RenderSystem.setShader(GameRenderer::getPositionColorShader);
-		BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+		QuadBatch quads = new QuadBatch(graphics);
 		float a = .5F * openTick;
-		buffer.addVertex(matrix, centerX - halfSize, centerY, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX, centerY + halfSize, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX + halfSize, centerY, 0.0F).setColor(r, g, b, a);
-		buffer.addVertex(matrix, centerX, centerY - halfSize, 0.0F).setColor(r, g, b, a);
+		int bodyColor = QuadBatch.color(r, g, b, a);
+		quads.vertex(centerX - halfSize, centerY, bodyColor);
+		quads.vertex(centerX, centerY + halfSize, bodyColor);
+		quads.vertex(centerX + halfSize, centerY, bodyColor);
+		quads.vertex(centerX, centerY - halfSize, bodyColor);
 
 		a = .75F * openTick;
 		if (hover || emphasize) {
@@ -122,71 +109,61 @@ public final class SkillDial {
 		float border = halfSize + BORDER * scale;
 		float topY = centerY - halfSize;
 		float span = halfSize * 2F;
-		addBorderVertex(buffer, matrix, centerX, centerY - halfSize, topY, span, r, g, b, a);
-		addBorderVertex(buffer, matrix, centerX + halfSize, centerY, topY, span, r, g, b, a);
-		addBorderVertex(buffer, matrix, centerX + border, centerY, topY, span, r, g, b, a);
-		addBorderVertex(buffer, matrix, centerX, centerY - border, topY, span, r, g, b, a);
-
-		addBorderVertex(buffer, matrix, centerX, centerY + border, topY, span, r, g, b, a);
-		addBorderVertex(buffer, matrix, centerX + border, centerY, topY, span, r, g, b, a);
-		addBorderVertex(buffer, matrix, centerX + halfSize, centerY, topY, span, r, g, b, a);
-		addBorderVertex(buffer, matrix, centerX, centerY + halfSize, topY, span, r, g, b, a);
-
-		addBorderVertex(buffer, matrix, centerX, centerY + halfSize, topY, span, r, g, b, a);
-		addBorderVertex(buffer, matrix, centerX - halfSize, centerY, topY, span, r, g, b, a);
-		addBorderVertex(buffer, matrix, centerX - border, centerY, topY, span, r, g, b, a);
-		addBorderVertex(buffer, matrix, centerX, centerY + border, topY, span, r, g, b, a);
-
-		addBorderVertex(buffer, matrix, centerX, centerY - border, topY, span, r, g, b, a);
-		addBorderVertex(buffer, matrix, centerX - border, centerY, topY, span, r, g, b, a);
-		addBorderVertex(buffer, matrix, centerX - halfSize, centerY, topY, span, r, g, b, a);
-		addBorderVertex(buffer, matrix, centerX, centerY - halfSize, topY, span, r, g, b, a);
-		BufferUploader.drawWithShader(buffer.buildOrThrow());
+		addBorder(quads, centerX, centerY - halfSize, centerX + halfSize, centerY, centerX + border, centerY, centerX, centerY - border, topY, span, r, g, b, a);
+		addBorder(quads, centerX, centerY + border, centerX + border, centerY, centerX + halfSize, centerY, centerX, centerY + halfSize, topY, span, r, g, b, a);
+		addBorder(quads, centerX, centerY + halfSize, centerX - halfSize, centerY, centerX - border, centerY, centerX, centerY + border, topY, span, r, g, b, a);
+		addBorder(quads, centerX, centerY - border, centerX - border, centerY, centerX - halfSize, centerY, centerX, centerY - halfSize, topY, span, r, g, b, a);
+		quads.submit(graphics);
 		return halfSize;
 	}
 
 	/**
-	 * Draws a border vertex, darkening it by its vertical position so the border fades from the top of the diamond
-	 * to its bottom.
+	 * Draws one quad of the border, darkening every vertex by its vertical position so the border fades from the
+	 * top of the diamond to its bottom.
 	 */
-	private static void addBorderVertex(BufferBuilder buffer, Matrix4f matrix, float x, float y, float topY, float span, float r, float g, float b, float a) {
+	private static void addBorder(QuadBatch quads, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, float topY, float span, float r, float g, float b, float a) {
+		addBorderVertex(quads, x0, y0, topY, span, r, g, b, a);
+		addBorderVertex(quads, x1, y1, topY, span, r, g, b, a);
+		addBorderVertex(quads, x2, y2, topY, span, r, g, b, a);
+		addBorderVertex(quads, x3, y3, topY, span, r, g, b, a);
+	}
+
+	private static void addBorderVertex(QuadBatch quads, float x, float y, float topY, float span, float r, float g, float b, float a) {
 		float factor = 1F - BORDER_DARKNESS * Mth.clamp((y - topY) / span, 0F, 1F);
-		buffer.addVertex(matrix, x, y, 0.0F).setColor(r * factor, g * factor, b * factor, a);
+		quads.vertex(x, y, QuadBatch.color(r * factor, g * factor, b * factor, a));
 	}
 
 	/**
 	 * Draws the shadow of a diamond. Must be called after everything that could overlap the shadow of this diamond.
 	 */
-	public void renderShadow(GuiGraphics graphics, float centerX, float centerY, float halfSize, float scale, float openTick, boolean hover) {
+	public void renderShadow(GuiGraphicsExtractor graphics, float centerX, float centerY, float halfSize, float scale, float openTick, boolean hover) {
 		float border = halfSize + BORDER * scale;
 		float shadow = border + (hover ? SHADOW_HOVER : SHADOW) * scale;
 		float a = (hover ? .3F : .2F) * openTick;
 		float c = .1F;
+		int inner = QuadBatch.color(c, c, c, a);
+		int outer = QuadBatch.color(c, c, c, 0);
 
-		Matrix4f matrix = graphics.pose().last().pose();
-		RenderSystem.enableBlend();
-		RenderSystem.defaultBlendFunc();
-		RenderSystem.setShader(GameRenderer::getPositionColorShader);
-		BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-		buffer.addVertex(matrix, centerX, centerY - border, 0.0F).setColor(c, c, c, a);
-		buffer.addVertex(matrix, centerX + border, centerY, 0.0F).setColor(c, c, c, a);
-		buffer.addVertex(matrix, centerX + shadow, centerY, 0.0F).setColor(c, c, c, 0);
-		buffer.addVertex(matrix, centerX, centerY - shadow, 0.0F).setColor(c, c, c, 0);
+		QuadBatch quads = new QuadBatch(graphics);
+		quads.vertex(centerX, centerY - border, inner);
+		quads.vertex(centerX + border, centerY, inner);
+		quads.vertex(centerX + shadow, centerY, outer);
+		quads.vertex(centerX, centerY - shadow, outer);
 
-		buffer.addVertex(matrix, centerX, centerY + shadow, 0.0F).setColor(c, c, c, 0);
-		buffer.addVertex(matrix, centerX + shadow, centerY, 0.0F).setColor(c, c, c, 0);
-		buffer.addVertex(matrix, centerX + border, centerY, 0.0F).setColor(c, c, c, a);
-		buffer.addVertex(matrix, centerX, centerY + border, 0.0F).setColor(c, c, c, a);
+		quads.vertex(centerX, centerY + shadow, outer);
+		quads.vertex(centerX + shadow, centerY, outer);
+		quads.vertex(centerX + border, centerY, inner);
+		quads.vertex(centerX, centerY + border, inner);
 
-		buffer.addVertex(matrix, centerX, centerY + border, 0.0F).setColor(c, c, c, a);
-		buffer.addVertex(matrix, centerX - border, centerY, 0.0F).setColor(c, c, c, a);
-		buffer.addVertex(matrix, centerX - shadow, centerY, 0.0F).setColor(c, c, c, 0);
-		buffer.addVertex(matrix, centerX, centerY + shadow, 0.0F).setColor(c, c, c, 0);
+		quads.vertex(centerX, centerY + border, inner);
+		quads.vertex(centerX - border, centerY, inner);
+		quads.vertex(centerX - shadow, centerY, outer);
+		quads.vertex(centerX, centerY + shadow, outer);
 
-		buffer.addVertex(matrix, centerX, centerY - shadow, 0.0F).setColor(c, c, c, 0);
-		buffer.addVertex(matrix, centerX - shadow, centerY, 0.0F).setColor(c, c, c, 0);
-		buffer.addVertex(matrix, centerX - border, centerY, 0.0F).setColor(c, c, c, a);
-		buffer.addVertex(matrix, centerX, centerY - border, 0.0F).setColor(c, c, c, a);
-		BufferUploader.drawWithShader(buffer.buildOrThrow());
+		quads.vertex(centerX, centerY - shadow, outer);
+		quads.vertex(centerX - shadow, centerY, outer);
+		quads.vertex(centerX - border, centerY, inner);
+		quads.vertex(centerX, centerY - border, inner);
+		quads.submit(graphics);
 	}
 }

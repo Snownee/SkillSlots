@@ -5,7 +5,7 @@ import java.util.BitSet;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -20,7 +20,7 @@ import snownee.skillslots.util.ClientProxy;
 
 @KiwiPacket
 public final class SSyncSlotsPacket implements CustomPacketPayload {
-	public static final Type<SSyncSlotsPacket> TYPE = new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(
+	public static final Type<SSyncSlotsPacket> TYPE = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(
 			SkillSlots.ID,
 			"sync_slots"));
 

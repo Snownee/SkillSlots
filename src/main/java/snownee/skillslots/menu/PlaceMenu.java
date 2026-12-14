@@ -1,7 +1,9 @@
 package snownee.skillslots.menu;
 
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.MenuProvider;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Unit;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -65,7 +67,7 @@ public class PlaceMenu extends AbstractContainerMenu {
 	@Override
 	public void removed(Player playerIn) {
 		super.removed(playerIn);
-		if (!playerIn.level().isClientSide) {
+		if (!playerIn.level().isClientSide()) {
 			handler.dirty = true;
 		}
 	}
@@ -79,7 +81,7 @@ public class PlaceMenu extends AbstractContainerMenu {
 		return playerIn.isAlive();
 	}
 
-	public enum ContainerProvider implements MenuProvider {
+	public enum ContainerProvider implements ExtendedMenuProvider<Unit> {
 		INSTANCE;
 
 		private static final Component TITLE = Component.translatable("container.skillslots.place");
@@ -92,6 +94,11 @@ public class PlaceMenu extends AbstractContainerMenu {
 		@Override
 		public Component getDisplayName() {
 			return TITLE;
+		}
+
+		@Override
+		public Unit getScreenOpeningData(ServerPlayer player) {
+			return Unit.INSTANCE;
 		}
 	}
 

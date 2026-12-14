@@ -5,22 +5,16 @@ import java.util.Objects;
 import org.apache.commons.lang3.mutable.MutableInt;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import snownee.skillslots.SkillSlotsCommonConfig;
 import snownee.skillslots.SkillSlotsHandler;
 import snownee.skillslots.SkillSlotsModule;
@@ -62,7 +56,7 @@ public class UseScreen extends Screen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float pTicks) {
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float pTicks) {
 		if (handler == null) {
 			return;
 		}
@@ -112,20 +106,17 @@ public class UseScreen extends Screen {
 			Skill skill = handler.skills.get(clickIndex);
 			if (skill.isEmpty() && clickIndex < handler.getContainerSize() && SkillSlotsCommonConfig.playerCustomizable) {
 				Component tooltip = Component.translatable("tip.skillslots.emptySlot", SkillSlotsClient.kbOpen.getTranslatedKeyMessage());
-				graphics.renderTooltip(font, tooltip, mouseX, mouseY);
+				graphics.setTooltipForNextFrame(font, tooltip, mouseX, mouseY);
 			}
 			if (!skill.isEmpty() && oClickIndex != clickIndex) {
 				SkillSlotsClient.playSound(SkillSlotsModule.HOVER_SOUND.get());
 			}
 		}
 
-		RenderSystem.disableBlend();
-
-		super.render(graphics, mouseX, mouseY, pTicks);
+		super.extractRenderState(graphics, mouseX, mouseY, pTicks);
 	}
 
-	@SuppressWarnings("null")
-	private void drawButton(GuiGraphics graphics, float dialX, float dialY, float offset, int count, int index, boolean hover) {
+	private void drawButton(GuiGraphicsExtractor graphics, float dialX, float dialY, float offset, int count, int index, boolean hover) {
 		Skill skill = handler.skills.get(index);
 		float xCenter = SkillDial.centerX(index, count, dialX, offset);
 		float yCenter = SkillDial.centerY(index, count, dialY, offset);
@@ -135,32 +126,28 @@ public class UseScreen extends Screen {
 		float hd = dial.renderBody(graphics, index, xCenter, yCenter, 1F, openTick, hover, emphasize, .1F, skill.color);
 
 		if (using) {
-			PoseStack matrix = graphics.pose();
-			BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
 			int duration = skill.getUseDuration();
 			float progress = duration <= 0 ? 1 : Math.min(1, (handler.useTick + partialTick()) / duration);
 			float h = hd * (2 * progress - 1);
 			float ia = openTick * .2f;
-			buffer.addVertex(matrix.last().pose(), xCenter - hd + Math.abs(h), yCenter - h, 0.0F).setColor(1, 1, 1, ia);
+			int color = QuadBatch.color(1, 1, 1, ia);
+
+			QuadBatch quads = new QuadBatch(graphics);
+			float x0 = xCenter - hd + Math.abs(h);
+			float x4 = xCenter + hd - Math.abs(h);
+			float[] points;
 			if (h > 0) {
-				buffer.addVertex(matrix.last().pose(), xCenter - hd, yCenter, 0.0F).setColor(1, 1, 1, ia);
+				points = new float[]{x0, yCenter - h, xCenter - hd, yCenter, xCenter, yCenter + hd, xCenter + hd, yCenter, x4, yCenter - h};
+			} else {
+				points = new float[]{x0, yCenter - h, xCenter, yCenter + hd, x4, yCenter - h};
 			}
-			buffer.addVertex(matrix.last().pose(), xCenter, yCenter + hd, 0.0F).setColor(1, 1, 1, ia);
-			if (h > 0) {
-				buffer.addVertex(matrix.last().pose(), xCenter + hd, yCenter, 0.0F).setColor(1, 1, 1, ia);
-			}
-			buffer.addVertex(matrix.last().pose(), xCenter + hd - Math.abs(h), yCenter - h, 0.0F).setColor(1, 1, 1, ia);
-			RenderSystem.enableBlend();
-			RenderSystem.defaultBlendFunc();
-			RenderSystem.setShader(GameRenderer::getPositionColorShader);
-			BufferUploader.drawWithShader(buffer.buildOrThrow());
+			quads.fan(points, color);
+			quads.submit(graphics);
 		}
 
 		dial.renderShadow(graphics, xCenter, yCenter, hd, 1F, openTick, hover);
 
 		refreshName(index);
-		PoseStack matrix = graphics.pose();
-		matrix.pushPose();
 		int textAlpha = (int) (openTick * 255);
 		int textColor = textAlpha << 24 | 0xffffff;
 
@@ -194,26 +181,29 @@ public class UseScreen extends Screen {
 				float nameHeight = font.lineHeight * nameScale;
 				float gap = 1F;
 				float top = yCenter - (lockHeight + gap + nameHeight) / 2F;
-				matrix.pushPose();
-				matrix.translate(xCenter, top, 0);
-				matrix.scale(LOCK_SCALE, LOCK_SCALE, LOCK_SCALE);
-				graphics.drawCenteredString(font, LOCK_ICON, 0, 0, textColor);
-				matrix.popPose();
+				graphics.pose().pushMatrix();
+				graphics.pose().translate(xCenter, top);
+				graphics.pose().scale(LOCK_SCALE, LOCK_SCALE);
+				graphics.centeredText(font, LOCK_ICON, 0, 0, textColor);
+				graphics.pose().popMatrix();
 				nameY = top + lockHeight + gap;
 			}
-			matrix.translate(xCenter, nameY, 0);
-			matrix.scale(nameScale, nameScale, nameScale);
-			graphics.drawCenteredString(font, name, 0, 0, textColor);
+			graphics.pose().pushMatrix();
+			graphics.pose().translate(xCenter, nameY);
+			graphics.pose().scale(nameScale, nameScale);
+			graphics.centeredText(font, name, 0, 0, textColor);
+			graphics.pose().popMatrix();
 		} else {
 			MutableInt textYOffset = new MutableInt(0);
 			clientHandler.renderGUI(skill, graphics, xCenter, yCenter, dial.getScale(index), openTick, textColor, textYOffset);
 			if (textYOffset.getValue() != Integer.MIN_VALUE) {
-				matrix.translate(xCenter, yCenter + 10 + textYOffset.getValue(), 300);
-				matrix.scale(0.75f, 0.75f, 0.75f);
-				graphics.drawCenteredString(font, name, 0, 0, textColor);
+				graphics.pose().pushMatrix();
+				graphics.pose().translate(xCenter, yCenter + 10 + textYOffset.getValue());
+				graphics.pose().scale(0.75f, 0.75f);
+				graphics.centeredText(font, name, 0, 0, textColor);
+				graphics.pose().popMatrix();
 			}
 		}
-		matrix.popPose();
 	}
 
 	private void refreshName(int i) {
@@ -237,11 +227,11 @@ public class UseScreen extends Screen {
 	 * out the values that only change once per tick.
 	 */
 	private static float partialTick() {
-		return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+		return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
 	}
 
 	@Override
-	public boolean mouseClicked(double p_mouseClicked_1_, double p_mouseClicked_3_, int p_mouseClicked_5_) {
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (SkillSlotsCommonConfig.interruptedOnInput && !closing && handler.useIndex != -1) {
 			// Any click cancels the use, except on the skill being used so a double click does not cancel it
 			if (clickIndex != handler.useIndex) {
@@ -268,11 +258,11 @@ public class UseScreen extends Screen {
 	}
 
 	@Override
-	public boolean keyPressed(int key, int scanCode, int modifiers) {
+	public boolean keyPressed(KeyEvent event) {
 		if (closing) {
 			return false;
 		}
-		InputConstants.Key pressedKey = InputConstants.getKey(key, scanCode);
+		InputConstants.Key pressedKey = InputConstants.getKey(event);
 		if (SkillSlotsCommonConfig.interruptedOnInput && handler.useIndex != -1 && isMovementKey(pressedKey)) {
 			SkillSlotsClient.requestAbort();
 			return true;
@@ -290,7 +280,7 @@ public class UseScreen extends Screen {
 			onClose();
 			return true;
 		}
-		return super.keyPressed(key, scanCode, modifiers);
+		return super.keyPressed(event);
 	}
 
 	private boolean isMovementKey(InputConstants.Key pressedKey) {
@@ -328,10 +318,9 @@ public class UseScreen extends Screen {
 	}
 
 	@Override
-	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float pTicks) {
-		// Since 1.20.5 Screen#render draws the background first, which blurs the whole frame
-		// (GameRenderer#processBlurEffect) and darkens it. This screen is an overlay on top of the
-		// world, so keep the world crisp and untouched, like it was in 1.20.1.
+	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float pTicks) {
+		// This screen is an overlay on top of the world, so the world stays crisp and untouched, like it
+		// was in 1.20.1: no blurred and darkened background.
 	}
 
 }

@@ -3,6 +3,7 @@ package snownee.skillslots.testmod.skill;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -36,12 +37,12 @@ public final class TestSkill extends Skill {
 
 	@Override
 	public void finishUsing(Player player, int slot) {
-		if (player.level().isClientSide) {
+		if (player.level().isClientSide()) {
 			return;
 		}
-		player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 100, 1));
+		player.addEffect(new MobEffectInstance(MobEffects.SPEED, 100, 1));
 		player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1, 1);
-		player.displayClientMessage(Component.translatable("msg.skillslots_test.used"), true);
+		((ServerPlayer) player).sendSystemMessage(Component.translatable("msg.skillslots_test.used"), true);
 	}
 
 	@Override

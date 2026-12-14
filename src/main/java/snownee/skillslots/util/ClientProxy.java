@@ -1,46 +1,116 @@
 package snownee.skillslots.util;
 
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.NativeImage;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import it.unimi.dsi.fastutil.ints.IntList;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.color.item.ItemColor;
-import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import snownee.kiwi.loader.Platform;
-import snownee.skillslots.SkillSlotsModule;
 import snownee.skillslots.client.SimpleSkillClientHandler;
 import snownee.skillslots.client.SkillSlotsClient;
-import snownee.skillslots.client.gui.PlaceScreen;
-import snownee.skillslots.compat.JEIPlugin;
+import snownee.skillslots.mixin.SpriteContentsAccess;
+import snownee.skillslots.mixin.ItemStackRenderStateAccess;
 import snownee.skillslots.skill.SimpleSkill;
 
 public class ClientProxy implements ClientModInitializer {
-	private static final boolean hasJEI = Platform.isModLoaded("jei");
 
 	public static int pickItemColor(ItemStack stack, int fallback) {
-		ItemColor itemColor = ColorProviderRegistry.ITEM.get(stack.getItem());
-		if (itemColor != null) {
-			return itemColor.getColor(stack, 0);
+		int tint = pickTintColor(stack);
+		if (tint != -1) {
+			return tint;
 		}
-		if (hasJEI) {
-			return JEIPlugin.pickItemColor(stack, fallback);
+		int textureColor = pickTextureColor(stack);
+		return textureColor == -1 ? fallback : textureColor;
+	}
+
+	/**
+	 * The color that the item model tints the item with, which is what item color providers used to provide.
+	 * Items whose model does not tint anything resolve to -1.
+	 */
+	private static int pickTintColor(ItemStack stack) {
+		ItemStackRenderState renderState = resolveRenderState(stack);
+		ItemStackRenderStateAccess access = (ItemStackRenderStateAccess) (Object) renderState;
+		ItemStackRenderState.LayerRenderState[] layers = access.skillslots$getLayers();
+		for (int i = 0; i < access.skillslots$getActiveLayerCount(); i++) {
+			IntList tints = layers[i].tintLayers();
+			for (int j = 0; j < tints.size(); j++) {
+				int tint = tints.getInt(j);
+				if (tint != -1) {
+					return tint;
+				}
+			}
 		}
-		return fallback;
+		return -1;
+	}
+
+	/**
+	 * The most common color of the item texture, which is what JEI used to provide but no longer does for
+	 * items. Returns -1 when the texture cannot be read, so that the caller can use its own fallback.
+	 */
+	private static int pickTextureColor(ItemStack stack) {
+		Minecraft minecraft = Minecraft.getInstance();
+		ItemStackRenderState renderState = resolveRenderState(stack);
+		Material.Baked material = renderState.pickParticleMaterial(minecraft.level == null ? RandomSource.create() : minecraft.level.getRandom());
+		if (material == null) {
+			return -1;
+		}
+		NativeImage image = ((SpriteContentsAccess) material.sprite().contents()).skillslots$getOriginalImage();
+		Map<Integer, int[]> counts = new HashMap<>();
+		for (int y = 0; y < image.getHeight(); y++) {
+			for (int x = 0; x < image.getWidth(); x++) {
+				int pixel = image.getPixel(x, y);
+				int alpha = pixel >>> 24;
+				if (alpha < 32) {
+					continue;
+				}
+				// Quantize to a coarse bucket so that a single color dominates instead of averaging to grey
+				int key = (pixel >>> 20 & 0xF) << 8 | (pixel >>> 12 & 0xF) << 4 | (pixel >>> 4 & 0xF);
+				int[] sum = counts.computeIfAbsent(key, $ -> new int[5]);
+				sum[0] += pixel >> 16 & 255;
+				sum[1] += pixel >> 8 & 255;
+				sum[2] += pixel & 255;
+				sum[3] += alpha;
+				sum[4]++;
+			}
+		}
+		int[] best = null;
+		for (int[] sum : counts.values()) {
+			if (best == null || sum[4] > best[4] || sum[4] == best[4] && sum[3] > best[3]) {
+				best = sum;
+			}
+		}
+		if (best == null) {
+			return -1;
+		}
+		return (best[0] / best[4]) << 16 | (best[1] / best[4]) << 8 | best[2] / best[4];
+	}
+
+	private static ItemStackRenderState resolveRenderState(ItemStack stack) {
+		Minecraft minecraft = Minecraft.getInstance();
+		ItemStackRenderState renderState = new ItemStackRenderState();
+		minecraft.getItemModelResolver().updateForLiving(renderState, stack, ItemDisplayContext.GUI, minecraft.player);
+		return renderState;
 	}
 
 	public static void loadComplete() {
-		MenuScreens.register(SkillSlotsModule.PLACE.get(), PlaceScreen::new);
 		SkillSlotsClient.registerClientHandler(SimpleSkill.class, new SimpleSkillClientHandler());
-		SkillSlotsClient.registerItemColors(ColorProviderRegistry.ITEM::register);
 	}
 
 	private static void onKeyInput(Minecraft mc) {
@@ -48,7 +118,11 @@ public class ClientProxy implements ClientModInitializer {
 	}
 
 	public static InputConstants.Key getBoundKeyOf(KeyMapping keyMapping) {
-		return KeyBindingHelper.getBoundKeyOf(keyMapping);
+		return KeyMappingHelper.getBoundKeyOf(keyMapping);
+	}
+
+	public static void sendOverlayMessage(Component message) {
+		Minecraft.getInstance().gui.setOverlayMessage(message, false);
 	}
 
 	@Nullable
@@ -58,9 +132,9 @@ public class ClientProxy implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		KeyBindingHelper.registerKeyBinding(SkillSlotsClient.kbOpen);
+		KeyMappingHelper.registerKeyMapping(SkillSlotsClient.kbOpen);
 		for (KeyMapping kbUse : SkillSlotsClient.kbUses) {
-			KeyBindingHelper.registerKeyBinding(kbUse);
+			KeyMappingHelper.registerKeyMapping(kbUse);
 		}
 		ClientTickEvents.END_CLIENT_TICK.register(ClientProxy::onKeyInput);
 		// Kiwi binds its game objects during its own client entrypoint, which is not guaranteed to
