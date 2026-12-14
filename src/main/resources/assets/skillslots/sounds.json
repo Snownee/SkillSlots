@@ -6,12 +6,18 @@
   },
   "use_short": {
     "sounds": [
-      "skillslots:use_short"
+      {
+        "name": "skillslots:use_short",
+        "volume": 0.5
+      }
     ]
   },
   "use_long": {
     "sounds": [
-      "skillslots:use_long"
+      {
+        "name": "skillslots:use_long",
+        "volume": 0.5
+      }
     ]
   },
   "hover": {
