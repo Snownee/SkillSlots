@@ -17,8 +17,16 @@ public final class SkillDial {
 	 * Fraction of the border brightness lost from the top vertex of a diamond to its bottom one.
 	 */
 	private static final float BORDER_DARKNESS = .6F;
-	private static final float SHADOW = 5F;
-	private static final float SHADOW_HOVER = 6F;
+	/**
+	 * The shadow is made of a short contact layer and a wide, faint ambient layer, so that it reads as a soft
+	 * drop shadow instead of a thick outline.
+	 */
+	private static final float SHADOW_CONTACT = 2.5F;
+	private static final float SHADOW_CONTACT_HOVER = 3F;
+	private static final float SHADOW_AMBIENT = 9F;
+	private static final float SHADOW_AMBIENT_HOVER = 10F;
+	private static final int SHADOW_CORNER_SEGMENTS = 6;
+	private static final float INV_SQRT_2 = 1F / Mth.sqrt(2F);
 
 	private final float[] scales = new float[SkillSlotsHandler.MAX_SLOTS];
 
@@ -134,36 +142,67 @@ public final class SkillDial {
 	}
 
 	/**
-	 * Draws the shadow of a diamond. Must be called after everything that could overlap the shadow of this diamond.
+	 * Draws the shadow of a diamond as a contact layer and a wider ambient layer. The outer edges of both layers
+	 * are rounded off at the four corners, so the shadow fades out smoothly there. Must be called after everything
+	 * that could overlap the shadow of this diamond.
 	 */
 	public void renderShadow(GuiGraphicsExtractor graphics, float centerX, float centerY, float halfSize, float scale, float openTick, boolean hover) {
 		float border = halfSize + BORDER * scale;
-		float shadow = border + (hover ? SHADOW_HOVER : SHADOW) * scale;
-		float a = (hover ? .3F : .2F) * openTick;
-		float c = .1F;
-		int inner = QuadBatch.color(c, c, c, a);
-		int outer = QuadBatch.color(c, c, c, 0);
-
 		QuadBatch quads = new QuadBatch(graphics);
-		quads.vertex(centerX, centerY - border, inner);
-		quads.vertex(centerX + border, centerY, inner);
-		quads.vertex(centerX + shadow, centerY, outer);
-		quads.vertex(centerX, centerY - shadow, outer);
-
-		quads.vertex(centerX, centerY + shadow, outer);
-		quads.vertex(centerX + shadow, centerY, outer);
-		quads.vertex(centerX + border, centerY, inner);
-		quads.vertex(centerX, centerY + border, inner);
-
-		quads.vertex(centerX, centerY + border, inner);
-		quads.vertex(centerX - border, centerY, inner);
-		quads.vertex(centerX - shadow, centerY, outer);
-		quads.vertex(centerX, centerY + shadow, outer);
-
-		quads.vertex(centerX, centerY - shadow, outer);
-		quads.vertex(centerX - shadow, centerY, outer);
-		quads.vertex(centerX - border, centerY, inner);
-		quads.vertex(centerX, centerY - border, inner);
+		addShadowLayer(quads, centerX, centerY, border, (hover ? SHADOW_CONTACT_HOVER : SHADOW_CONTACT) * scale, (hover ? .13F : .11F) * openTick);
+		addShadowLayer(quads, centerX, centerY, border, (hover ? SHADOW_AMBIENT_HOVER : SHADOW_AMBIENT) * scale, (hover ? .11F : .09F) * openTick);
 		quads.submit(graphics);
+	}
+
+	/**
+	 * Draws one layer of the shadow, fading from the border of the diamond to the outside of the layer.
+	 */
+	private static void addShadowLayer(QuadBatch quads, float centerX, float centerY, float border, float spread, float alpha) {
+		float c = .1F;
+		int inner = QuadBatch.color(c, c, c, alpha);
+		int outer = QuadBatch.color(c, c, c, 0);
+		float d = INV_SQRT_2;
+		addShadowSide(quads, centerX, centerY - border, centerX + border, centerY, d, -d, spread, inner, outer);
+		addShadowSide(quads, centerX + border, centerY, centerX, centerY + border, d, d, spread, inner, outer);
+		addShadowSide(quads, centerX, centerY + border, centerX - border, centerY, -d, d, spread, inner, outer);
+		addShadowSide(quads, centerX - border, centerY, centerX, centerY - border, -d, -d, spread, inner, outer);
+
+		addShadowCorner(quads, centerX, centerY - border, -d, -d, d, -d, spread, inner, outer);
+		addShadowCorner(quads, centerX + border, centerY, d, -d, d, d, spread, inner, outer);
+		addShadowCorner(quads, centerX, centerY + border, d, d, -d, d, spread, inner, outer);
+		addShadowCorner(quads, centerX - border, centerY, -d, d, -d, -d, spread, inner, outer);
+	}
+
+	/**
+	 * Draws the part of the shadow next to one side of the diamond, fading from the inner edge to the outer one.
+	 */
+	private static void addShadowSide(QuadBatch quads, float x0, float y0, float x1, float y1, float normalX, float normalY, float spread, int inner, int outer) {
+		quads.vertex(x0, y0, inner);
+		quads.vertex(x1, y1, inner);
+		quads.vertex(x1 + normalX * spread, y1 + normalY * spread, outer);
+		quads.vertex(x0 + normalX * spread, y0 + normalY * spread, outer);
+	}
+
+	/**
+	 * Draws the part of the shadow around one vertex of the diamond as a fan, so the outer edge forms a quarter
+	 * circle instead of a sharp point.
+	 */
+	private static void addShadowCorner(QuadBatch quads, float centerX, float centerY, float normalX, float normalY, float nextNormalX, float nextNormalY, float spread, int inner, int outer) {
+		float x0 = centerX + normalX * spread;
+		float y0 = centerY + normalY * spread;
+		for (int i = 1; i <= SHADOW_CORNER_SEGMENTS; i++) {
+			float angle = Mth.HALF_PI * i / SHADOW_CORNER_SEGMENTS;
+			float cos = Mth.cos(angle);
+			float sin = Mth.sin(angle);
+			float x1 = centerX + (normalX * cos + nextNormalX * sin) * spread;
+			float y1 = centerY + (normalY * cos + nextNormalY * sin) * spread;
+			// The winding has to match the side quads, or back-face culling drops the whole fan.
+			quads.vertex(centerX, centerY, inner);
+			quads.vertex(x1, y1, outer);
+			quads.vertex(x0, y0, outer);
+			quads.vertex(x0, y0, outer);
+			x0 = x1;
+			y0 = y1;
+		}
 	}
 }
