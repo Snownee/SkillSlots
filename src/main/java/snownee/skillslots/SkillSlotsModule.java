@@ -2,7 +2,6 @@ package snownee.skillslots;
 
 import com.mojang.brigadier.CommandDispatcher;
 
-import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -16,6 +15,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import snownee.kiwi.AbstractModule;
@@ -54,7 +54,7 @@ public class SkillSlotsModule extends AbstractModule {
 	@KiwiModule.Category(Categories.TOOLS_AND_UTILITIES)
 	public static final KiwiGO<UnlockSlotItem> UNLOCK_SLOT = item(UnlockSlotItem::new);
 	public static final KiwiGO<MenuType<PlaceMenu>> PLACE = go(
-			() -> new ExtendedMenuType<PlaceMenu, Unit>((id, inventory, data) -> new PlaceMenu(id, inventory), StreamCodec.unit(Unit.INSTANCE)),
+			() -> new MenuType<>(PlaceMenu::new, FeatureFlags.VANILLA_SET),
 			Registries.MENU);
 	public static final KiwiGO<SoundEvent> HOVER_SOUND = go(() -> SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(SkillSlots.ID, "hover")));
 	public static final KiwiGO<SoundEvent> POTION_CHARGE_COMPLETE_SOUND = go(() -> SoundEvent.createVariableRangeEvent(SkillData.DEFAULT_CHARGE_COMPLETE_SOUND));

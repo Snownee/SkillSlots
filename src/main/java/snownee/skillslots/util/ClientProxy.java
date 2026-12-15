@@ -10,10 +10,6 @@ import java.util.Map;
 
 import it.unimi.dsi.fastutil.ints.IntList;
 
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -23,13 +19,61 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.common.NeoForge;
+import snownee.skillslots.SkillSlotsModule;
 import snownee.skillslots.client.SimpleSkillClientHandler;
 import snownee.skillslots.client.SkillSlotsClient;
+import snownee.skillslots.client.gui.PlaceScreen;
+import snownee.skillslots.client.gui.UseScreen;
 import snownee.skillslots.mixin.SpriteContentsAccess;
 import snownee.skillslots.mixin.ItemStackRenderStateAccess;
 import snownee.skillslots.skill.SimpleSkill;
 
-public class ClientProxy implements ClientModInitializer {
+public class ClientProxy {
+
+	public static void init(IEventBus modEventBus) {
+		modEventBus.addListener(ClientProxy::registerKeyMappings);
+		modEventBus.addListener(ClientProxy::registerScreens);
+		NeoForge.EVENT_BUS.addListener(ClientProxy::onClientTick);
+		NeoForge.EVENT_BUS.addListener(ClientProxy::hideCrosshair);
+		SkillSlotsClient.registerClientHandler(SimpleSkill.class, new SimpleSkillClientHandler());
+	}
+
+	private static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+		event.registerCategory(SkillSlotsClient.KEY_CATEGORY);
+		event.register(SkillSlotsClient.kbOpen);
+		for (KeyMapping kbUse : SkillSlotsClient.kbUses) {
+			event.register(kbUse);
+		}
+	}
+
+	private static void registerScreens(RegisterMenuScreensEvent event) {
+		event.register(SkillSlotsModule.PLACE.get(), PlaceScreen::new);
+	}
+
+	private static void onClientTick(ClientTickEvent.Post event) {
+		SkillSlotsClient.onKeyInput();
+	}
+
+	/**
+	 * The use screen is an overlay on top of the world and draws its own cursor, so the crosshair is
+	 * hidden while it is open.
+	 */
+	private static void hideCrosshair(RenderGuiLayerEvent.Pre event) {
+		if (!VanillaGuiLayers.CROSSHAIR.equals(event.getName())) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.screen != null && mc.screen.getClass() == UseScreen.class) {
+			event.setCanceled(true);
+		}
+	}
 
 	public static int pickItemColor(ItemStack stack, int fallback) {
 		int tint = pickTintColor(stack);
@@ -109,16 +153,8 @@ public class ClientProxy implements ClientModInitializer {
 		return renderState;
 	}
 
-	public static void loadComplete() {
-		SkillSlotsClient.registerClientHandler(SimpleSkill.class, new SimpleSkillClientHandler());
-	}
-
-	private static void onKeyInput(Minecraft mc) {
-		SkillSlotsClient.onKeyInput();
-	}
-
 	public static InputConstants.Key getBoundKeyOf(KeyMapping keyMapping) {
-		return KeyMappingHelper.getBoundKeyOf(keyMapping);
+		return keyMapping.getKey();
 	}
 
 	public static void sendOverlayMessage(Component message) {
@@ -128,17 +164,5 @@ public class ClientProxy implements ClientModInitializer {
 	@Nullable
 	public static Player getPlayer() {
 		return Minecraft.getInstance().player;
-	}
-
-	@Override
-	public void onInitializeClient() {
-		KeyMappingHelper.registerKeyMapping(SkillSlotsClient.kbOpen);
-		for (KeyMapping kbUse : SkillSlotsClient.kbUses) {
-			KeyMappingHelper.registerKeyMapping(kbUse);
-		}
-		ClientTickEvents.END_CLIENT_TICK.register(ClientProxy::onKeyInput);
-		// Kiwi binds its game objects during its own client entrypoint, which is not guaranteed to
-		// run before this one, so anything that touches a KiwiGO must wait until the client starts.
-		ClientLifecycleEvents.CLIENT_STARTED.register(client -> loadComplete());
 	}
 }

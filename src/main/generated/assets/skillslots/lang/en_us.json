@@ -1,6 +1,5 @@
 {
   "container.skillslots.place": "Change skills",
-  "fml.menu.mods.info.description.skillslots": "Adds player skill slots for item-based skills",
   "gui.skillslots.use.title": "Use skill",
   "item.skillslots.unlock_slot": "Slot Unlock",
   "item.skillslots.unlock_slot.1": "Tier 1 Slot Unlock",
@@ -13,8 +12,6 @@
   "keybind.skillslots.use.2": "Use Skill 2",
   "keybind.skillslots.use.3": "Use Skill 3",
   "keybind.skillslots.use.4": "Use Skill 4",
-  "modmenu.descriptionTranslation.skillslots": "Adds player skill slots for item-based skills",
-  "modmenu.nameTranslation.skillslots": "Skill Slots",
   "msg.skillslots.locked": "Locked",
   "msg.skillslots.maxLevel": "You have unlocked all the slots!",
   "msg.skillslots.newSlot": "You've unlocked a new slot! Press %s to use.",

@@ -25,7 +25,7 @@ import snownee.skillslots.skill.Skill;
 
 public final class SkillSlotsClient {
 
-	public static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(SkillSlots.id("main"));
+	public static final KeyMapping.Category KEY_CATEGORY = new KeyMapping.Category(SkillSlots.id("main"));
 	public static final KeyMapping kbOpen = new KeyMapping("keybind.skillslots.open", GLFW.GLFW_KEY_R, KEY_CATEGORY);
 	// TODO key bind hint in the UI
 	public static final KeyMapping[] kbUses = new KeyMapping[SkillSlotsHandler.MAX_SLOTS];

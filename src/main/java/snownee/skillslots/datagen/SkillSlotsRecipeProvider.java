@@ -2,9 +2,8 @@ package snownee.skillslots.datagen;
 
 import java.util.concurrent.CompletableFuture;
 
-import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
-import net.fabricmc.fabric.api.datagen.v1.provider.FabricRecipeProvider;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
@@ -15,9 +14,9 @@ import snownee.kiwi.recipe.ModuleLoadedCondition;
 import snownee.skillslots.SkillSlots;
 import snownee.skillslots.SkillSlotsModule;
 
-public class SkillSlotsRecipeProvider extends FabricRecipeProvider {
+public class SkillSlotsRecipeProvider extends RecipeProvider.Runner {
 
-	public SkillSlotsRecipeProvider(FabricPackOutput output, CompletableFuture<HolderLookup.Provider> registriesFuture) {
+	public SkillSlotsRecipeProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registriesFuture) {
 		super(output, registriesFuture);
 	}
 
@@ -30,10 +29,9 @@ public class SkillSlotsRecipeProvider extends FabricRecipeProvider {
 	protected RecipeProvider createRecipeProvider(HolderLookup.Provider registryLookup, RecipeOutput output) {
 		return new RecipeProvider(registryLookup, output) {
 			@Override
-			public void buildRecipes() {
+			protected void buildRecipes() {
 				// The recipe belongs to an optional module, so it is only loaded when that module is enabled
-				RecipeOutput conditionalOutput = withConditions(
-						output,
+				RecipeOutput conditionalOutput = output.withConditions(
 						new ModuleLoadedCondition(SkillSlots.id("slot_unlock_recipe")));
 				SingleItemRecipeBuilder.stonecutting(
 								Ingredient.of(Items.ECHO_SHARD),

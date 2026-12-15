@@ -1,21 +1,19 @@
 # Skill Slots
 
-Skill Slots is a [Fabric](https://fabricmc.net/) mod for Minecraft **1.21 – 1.21.1** that adds player skill slots for
+Skill Slots is a [NeoForge](https://neoforged.net/) mod for Minecraft **26.1** that adds player skill slots for
 item-based skills. Any item with a right-click function can become a skill: put it in a slot, press the bound key and
 use it without holding it in your hand. Mod authors can register their own skill implementations in Java.
 
 ## Requirements
 
-| Requirement    | Version             |
-|----------------|---------------------|
-| Minecraft      | 1.21 – 1.21.1       |
-| Fabric Loader  | 0.16 or newer       |
-| Fabric API     | 0.116 or newer      |
-| [Kiwi]         | 15.x for Fabric     |
-| Java           | 21                  |
+| Requirement    | Version                   |
+|----------------|---------------------------|
+| Minecraft      | 26.1.2                    |
+| NeoForge       | 26.1.2 or newer           |
+| [Kiwi]         | 26.0 or newer, NeoForge   |
+| Java           | 25                        |
 
-[JEI] is optional and only adds recipe-viewer integration. Cloth Config and Mod Menu are optional and only provide an
-in-game config screen.
+[JEI] is optional and only adds recipe-viewer integration.
 
 [Kiwi]: https://modrinth.com/mod/kiwi
 [JEI]: https://modrinth.com/mod/jei
@@ -120,10 +118,9 @@ While a skill is being used, the item also carries the `skillslots:using` compon
 use from a normal one (`SkillUsage.isUsing(stack)`). It is a transient marker: it is synced to the client but never
 saved to disk.
 
-## KubeJS (NeoForge)
+## KubeJS
 
-KubeJS 1.21.1 is NeoForge-only, so these scripts only apply to NeoForge builds of the game. The example is written
-for KubeJS 7 (1.21.1) and lives in `kubejs/server_scripts/`:
+KubeJS scripts for the skill slots API. The example lives in `kubejs/server_scripts/`:
 
 ```js
 // Make your item placeable in skill slots
@@ -147,7 +144,7 @@ BlockEvents.rightClicked(event => {
 ItemEvents.rightClicked('minecraft:emerald', event => {
     let handler = Java.loadClass('snownee.skillslots.SkillSlotsHandler').of(event.player)
 
-    // 1.21 stores item data in data components; this parses an item with the skillslots:skill component
+    // Item data is stored in data components; this parses an item with the skillslots:skill component
     // add `can_be_toggled: true` to make your skill work as a passive skill
     let diamond = Item.of('minecraft:diamond[skillslots:skill={use_duration:20,icon_scale:1.5,charge_complete_sound:"minecraft:entity.player.levelup"}]')
 
@@ -167,19 +164,26 @@ ItemEvents.rightClicked('minecraft:emerald', event => {
 ## Writing a custom skill
 
 Skills are registered with a factory that turns an `ItemStack` into a `Skill`. The factory list is checked in order and
-a custom factory is inserted at the front, so it wins over the built-in `SimpleSkill` fallback. Register it from your
-`ModInitializer`:
+a custom factory is inserted at the front, so it wins over the built-in `SimpleSkill` fallback. Register it from your mod
+constructor, and register the item it belongs to in a `RegisterEvent`:
 
 ```java
-public final class MyMod implements ModInitializer {
-	public static final ResourceLocation MY_SKILL_ID = ResourceLocation.fromNamespaceAndPath("mymod", "my_skill");
-	public static final Item MY_SKILL = new Item(new Item.Properties());
+@Mod("mymod")
+public final class MyMod {
+	public static final Identifier MY_SKILL_ID = Identifier.fromNamespaceAndPath("mymod", "my_skill");
+	public static Item mySkill;
 
-	@Override
-	public void onInitialize() {
-		Registry.register(BuiltInRegistries.ITEM, MY_SKILL_ID, MY_SKILL);
+	public MyMod(IEventBus modEventBus) {
+		modEventBus.addListener(MyMod::registerItems);
 		// Return null for stacks this factory does not handle
-		SkillSlots.registerSkillFactory(stack -> stack.is(MY_SKILL) ? new MySkill(stack) : null);
+		SkillSlots.registerSkillFactory(stack -> stack.is(mySkill) ? new MySkill(stack) : null);
+	}
+
+	private static void registerItems(RegisterEvent event) {
+		event.register(Registries.ITEM, helper -> {
+			mySkill = new Item(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, MY_SKILL_ID)));
+			helper.register(MY_SKILL_ID, mySkill);
+		});
 	}
 }
 ```
@@ -204,14 +208,14 @@ public final class MySkill extends Skill {
 
 	@Override
 	public boolean canUse(Player player) {
-		return super.canUse(player) && !player.getCooldowns().isOnCooldown(item.getItem());
+		return super.canUse(player) && !player.getCooldowns().isOnCooldown(item);
 	}
 
 	@Override
 	public void finishUsing(Player player, int slot) {
-		player.getCooldowns().addCooldown(item.getItem(), 200);
-		if (!player.level().isClientSide) {
-			player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200, 1));
+		player.getCooldowns().addCooldown(item, 200);
+		if (!player.level().isClientSide()) {
+			player.addEffect(new MobEffectInstance(MobEffects.SPEED, 200, 1));
 		}
 	}
 }
@@ -233,25 +237,28 @@ Other methods of interest:
 | `getDisplayNameInternal` / `getActionDescription` | Name shown in the dial and its action tooltip. |
 
 Every skill class also needs a client handler, looked up by the exact skill class. It draws the icon in the dial and
-picks the dial color, and is registered in a `ClientModInitializer`:
+picks the dial color, and is registered on the client from a mod bus listener such as `FMLClientSetupEvent`:
 
 ```java
-public final class MyModClient implements ClientModInitializer {
-	@Override
-	public void onInitializeClient() {
+public final class MyModClient {
+	public static void init(IEventBus modEventBus) {
+		modEventBus.addListener(MyModClient::registerClientHandlers);
+	}
+
+	private static void registerClientHandlers(FMLClientSetupEvent event) {
 		SkillSlotsClient.registerClientHandler(MySkill.class, new SkillClientHandler<MySkill>() {
 			@Override
-			public void renderGUI(MySkill skill, GuiGraphics graphics, float xCenter, float yCenter, float scale,
+			public void renderGUI(MySkill skill, GuiGraphicsExtractor graphics, float xCenter, float yCenter, float scale,
 					float alpha, int textColor, MutableInt textYOffset) {
 				if (alpha <= 0.3F) {
 					return;
 				}
-				graphics.pose().pushPose();
-				graphics.pose().translate(xCenter, yCenter, 0);
-				graphics.pose().scale(1.5F, 1.5F, 1);
-				graphics.pose().translate(-8, -8, 0);
-				graphics.renderItem(Minecraft.getInstance().player, skill.item, 0, 0, 0);
-				graphics.pose().popPose();
+				graphics.pose().pushMatrix();
+				graphics.pose().translate(xCenter, yCenter - 6 * (1 + 0.125f * scale));
+				graphics.pose().scale(1.5F + scale * 0.25F, 1.5F + scale * 0.25F);
+				graphics.pose().translate(-8, -8);
+				graphics.item(Minecraft.getInstance().player, skill.item, 0, 0, 0);
+				graphics.pose().popMatrix();
 			}
 
 			@Override
@@ -262,6 +269,9 @@ public final class MyModClient implements ClientModInitializer {
 	}
 }
 ```
+
+This class must only be loaded on a physical client, so call `init` from a physical-client check in your mod
+constructor, for example `FMLEnvironment.getDist() == Dist.CLIENT`.
 
 The skill slots of a player are accessible through `SkillSlotsHandler.of(player)`: `skills` holds the registered skill
 instances, `toggles` the activated passive skills, `getContainerSize()` the number of unlocked slots, and `getItem` /
@@ -274,12 +284,12 @@ activated passive skill matching the predicate.
 
 ## Building
 
-The project uses Gradle with Fabric Loom and requires Java 21.
+The project uses Gradle with ModDevGradle and requires Java 25.
 
 ```bash
 ./gradlew build        # builds the mod jar into build/libs
 ./gradlew runClient    # runs a development client with the bundled test mod
-./gradlew runDatagen   # regenerates recipes and language files into src/main/generated
+./gradlew runData      # regenerates recipes and language files into src/main/generated
 ```
 
 The test mod in [`src/testmod`](src/testmod/) is only put on the classpath of the development runs; it is not part of

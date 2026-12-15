@@ -1,0 +1,44 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "ARR"
+issueTrackerURL = "https://github.com/Snownee/SkillSlots/issues"
+
+[[mods]]
+modId = "skillslots"
+version = "${file.jarVersion}"
+displayName = "Skill Slots"
+authors = "Snownee"
+displayURL = "https://www.curseforge.com/minecraft/mc-mods/skill-slots"
+description = "Adds player skill slots for item-based skills"
+credits = "Snownee"
+
+[[mixins]]
+config = "skillslots.mixins.json"
+
+[[dependencies.skillslots]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.1.2,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.skillslots]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.1.2,26.2)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.skillslots]]
+modId = "kiwi"
+type = "required"
+versionRange = "[26.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.skillslots]]
+modId = "jei"
+type = "optional"
+versionRange = "[29,)"
+ordering = "NONE"
+side = "BOTH"
